@@ -5,6 +5,7 @@ app files are not changed. The RPMs are built on your own computer, and no CI is
 
 | Package | Source | Installs to |
 |:--|:--|:--|
+| `bitwarden` | Bitwarden, `github.com/bitwarden/clients` | `/usr/lib/bitwarden` |
 | `claude-desktop` | Anthropic, `downloads.claude.ai` | `/usr/lib/claude-desktop` |
 | `dotnet-sdk-11.0` | Microsoft, `builds.dotnet.microsoft.com` | `/usr/lib/dotnet` |
 | `gh` | GitHub, `cli.github.com` | `/usr/bin/gh` |
@@ -17,7 +18,7 @@ Anthropic, Signal and Spotify do not support their apps on Fedora.
 
 ## Build and install
 
-Silverblue already has the tools (`podman`, `curl` and `gpg`). A toolbox is not needed. Run the scripts on
+Silverblue already has the tools (`podman`, `curl`, `gpg` and `flatpak`). A toolbox is not needed. Run the scripts on
 the host.
 
 1. Build the pinned version:
@@ -73,8 +74,8 @@ To go back to an earlier version, check out its commit and build again. To remov
 - The package index has the checksum that the metadata lists.
 - The new version is not older than the pinned one, and a pinned version keeps its checksum.
 
-Telegram, .NET and Nextcloud sign something else, so their folders have a script with other checks. See
-[Telegram](#telegram), [.NET SDK](#net-sdk) and [Nextcloud](#nextcloud).
+Telegram, .NET, Nextcloud and Bitwarden do not offer a signed Debian repository, so their folders have a script with other
+checks. See [Telegram](#telegram), [.NET SDK](#net-sdk), [Nextcloud](#nextcloud) and [Bitwarden](#bitwarden).
 
 `build.sh` then downloads the pinned file and compares its SHA-256 checksum with the lock file. The build
 runs in a container without a network connection, from a base image that is pinned by digest. It
@@ -173,10 +174,35 @@ Files is installed, `nautilus-python` is a required dependency, because it loads
 
 Nextcloud also publishes its client on [Flathub](https://flathub.org/apps/com.nextcloud.desktopclient.nextcloud).
 
+## Bitwarden
+
+Bitwarden does not sign its Linux files. It also publishes the app on
+[Flathub](https://flathub.org/apps/com.bitwarden.desktop), as the verified owner of `bitwarden.com`. Flathub builds that
+app from the archive on Bitwarden's release page and signs the result, and the result has the checksum of the archive.
+`packages/bitwarden/newest.py` lets `flatpak` verify the signature, reads the checksum and pins the same archive. The
+script uses a folder of its own, so it does not touch your Flatpaks.
+
+Flathub had version 2026.11.2 five hours after Bitwarden. Until Flathub has a new version, `update.sh` keeps the
+old one and prints a note. The key of Flathub expires on 14 June 2027.
+
+The package differs from the archive in three ways:
+
+- It has the polkit file that lets you open the vault with your login password. The app tries to write that file to
+  `/usr`, which is read-only on Silverblue.
+- A keyring is a required dependency. Without one, the app writes its access token to the disk as plain text.
+- The menu entry has the name and icon of the `.deb`.
+
+The updater is off on Linux in this version. The build fails if a new version turns it on.
+
+The Flatpak runs in a sandbox and updates with your other Flatpaks. It keeps its data in
+`~/.var/app/com.bitwarden.desktop`, and this package uses `~/.config/Bitwarden`, so log in again after a change
+from one to the other.
+
 ## Limits
 
 - Spotify turns the sandbox of Chromium off for all its processes. The program does this itself, so each
   package of Spotify has it.
+- The signature for Bitwarden is by Flathub, and not by Bitwarden. It proves which archive Flathub used.
 - The lists of Telegram and Nextcloud versions are not signed. Someone who controls those sites can hide a new
   version, but cannot offer a changed one.
 - Nextcloud brings its own copies of Qt and OpenSSL. A security fix in them arrives only with a new version of
