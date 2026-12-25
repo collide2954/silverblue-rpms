@@ -9,7 +9,7 @@ die() { echo "error: $*" >&2; exit 1; }
 # Read packages/NAME/repo.conf into $repo_url, $suite, $component, $key_fingerprint and
 # $max_age_days. A package with its own newest.py needs only $repo_url.
 load_package() {
-  [[ $1 =~ ^[a-z0-9-]+$ && -f $root/packages/$1/repo.conf ]] || die "no package named '$1'"
+  [[ $1 =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ && -f $root/packages/$1/repo.conf ]] || die "no package named '$1'"
   package=$1
   package_dir=$root/packages/$1
   repo_url='' suite='' component=main key_fingerprint='' max_age_days=''
@@ -33,7 +33,7 @@ read_lock() {
 # These values come from a server and end up in file names and commands.
 check_entry() {
   [[ $1 =~ ^([0-9]+:)?[0-9]+(\.[0-9a-z]+)+$ ]] || die "not a version: '$1'"
-  [[ $2 =~ ^[a-z][A-Za-z0-9/._-]*(_amd64\.deb|\.tar\.xz)$ && $2 != *..* ]] || die "not a package path: '$2'"
+  [[ $2 =~ ^[a-z][A-Za-z0-9/._-]*(_amd64\.deb|\.tar\.(gz|xz)|\.AppImage)$ && $2 != *..* ]] || die "not a package path: '$2'"
   [[ $3 =~ ^[0-9a-f]{64}$ ]] || die "not a SHA-256 checksum: '$3'"
 }
 

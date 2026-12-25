@@ -12,7 +12,8 @@ read_lock "$package_dir/lock"
 version=${version#*:}
 case $path in
   *.deb) source=$root/cache/${package}_${version}_amd64.deb ;;
-  *) source=$root/cache/$package-$version.tar.xz ;;
+  *.AppImage) source=$root/cache/$package-$version.AppImage ;;
+  *) source=$root/cache/$package-$version.tar.${path##*.} ;;
 esac
 if [ ! -e "$source" ]; then
   echo "==> Downloading $package $version"
