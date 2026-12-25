@@ -106,10 +106,31 @@ site 1.11 x now "" "pool/../../x_amd64.deb"; sign vendor
 refuses "path that leaves the repository" update.sh "not a package path"
 site '1.11;id' x; sign vendor
 refuses "version that holds a command" update.sh "not a version"
+site 1:1.2.gabc x now "" pool/demo_1.2.gabc_amd64.deb; sign vendor
+accepts "a Debian epoch and letters are accepted" update.sh "1.10 -> 1:1.2.gabc"
+site 2.0 x; sign vendor
+refuses "newer number with a lower epoch" update.sh "which is older than 1:1.2.gabc"
+
+# A package with its own newest.py. The lock file changes only when that script succeeds.
+pin 1.10 x
+own=$tmp/repo/packages/demo/newest.py
+sum=$(printf '%064d' 0)
+echo 'import sys; sys.exit("error: a signature is wrong")' >"$own"
+refuses "refusal by newest.py" update.sh "a signature is wrong"
+echo 'print("1.11 linux/demo.tar.xz")' >"$own"
+refuses "incomplete answer of newest.py" update.sh "found no complete entry"
+echo "print('1.11 linux/demo.tar.xz $sum 1')" >"$own"
+refuses "older signature from newest.py" update.sh "older than the pinned version"
+echo "print('1.11 linux/demo.tar.xz $sum 9999999999')" >"$own"
+accepts "an answer of newest.py is accepted" update.sh "1.10 -> 1.11"
+rm "$own"
 
 pin 1.10 x
 mkdir -p "$SITE/pool"; echo altered >"$SITE/pool/demo_1.10_amd64.deb"
 refuses "altered .deb" build.sh "does not match the pinned checksum"
+
+# The checks that belong to one package.
+for file in "$here"/packages/*/test_*.py; do python3 -I "$file" || failed=1; done
 
 # The README names every file and folder at the top level.
 for entry in $(git -C "$here" ls-files --cached --others --exclude-standard | cut -d/ -f1 | sort -u); do

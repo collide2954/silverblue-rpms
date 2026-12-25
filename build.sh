@@ -8,15 +8,20 @@ load_package "$1"
 [ -e "$package_dir/lock" ] || die "$package has no pinned version. Run: ./update.sh $package"
 read_lock "$package_dir/lock"
 
-deb=$root/cache/${package}_${version}_amd64.deb
-if [ ! -e "$deb" ]; then
+# An RPM version cannot hold the epoch of Debian, such as "1:" in 1:1.3.4.
+version=${version#*:}
+case $path in
+  *.deb) source=$root/cache/${package}_${version}_amd64.deb ;;
+  *) source=$root/cache/$package-$version.tar.xz ;;
+esac
+if [ ! -e "$source" ]; then
   echo "==> Downloading $package $version"
   mkdir -p "$root/cache"
-  fetch "$repo_url/$path" "$deb.part"
-  mv "$deb.part" "$deb"
+  fetch "$repo_url/$path" "$source.part"
+  mv "$source.part" "$source"
 fi
-echo "$sha256  $deb" | sha256sum --check --status ||
-  die "$deb does not match the pinned checksum. Delete it and try again."
+echo "$sha256  $source" | sha256sum --check --status ||
+  die "$source does not match the pinned checksum. Delete it and try again."
 
 echo "==> Preparing the build image"
 image=$(podman build --quiet - <"$root/Containerfile")
@@ -25,14 +30,15 @@ image=$(podman build --quiet - <"$root/Containerfile")
 work=$(mktemp -d -p /var/tmp)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/in" "$work/out"
-cp --reflink=auto "$deb" "$root/repack.macros" "$package_dir/$package.spec" "$work/in/"
+cp --reflink=auto "$source" "$root/repack.macros" "$package_dir/$package.spec" "$work/in/"
+if [ -d "$package_dir/files" ]; then cp -r "$package_dir/files" "$work/in/"; fi
 
 # The container has no network, no capabilities and no view of the home folder.
 echo "==> Building"
 podman run --rm --network=none --cap-drop=all --security-opt=no-new-privileges \
   --volume "$work/in:/in:ro,Z" --volume "$work/out:/out:Z" --env SOURCE_DATE_EPOCH="$epoch" \
   "$image" rpmbuild -bb --quiet --load=/in/repack.macros \
-  --define "deb_version $version" --define "_sourcedir /in" \
+  --define "pinned_version $version" --define "_sourcedir /in" \
   --define "_topdir /var/tmp/rpmbuild" --define "_rpmdir /out" "/in/$package.spec"
 
 rpm=$(cd "$work/out/x86_64" && echo "$package"-*.rpm)

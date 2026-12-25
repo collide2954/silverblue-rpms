@@ -1,8 +1,8 @@
 # Repack of Anthropic's official claude-desktop .deb for Fedora 45, including
 # the ostree variants. The payload is copied unmodified; only the packaging is new.
 #
-# deb_version is passed in by build.sh, which has already verified Source0.
-%{!?deb_version: %{error:run build.sh instead of calling rpmbuild directly}}
+# pinned_version is passed in by build.sh, which has already verified Source0.
+%{!?pinned_version: %{error:run build.sh instead of calling rpmbuild directly}}
 
 %global postinst_sha256 24b3ed401450bd32c39383357e69ef4ca32d7ff0aabc52bdb887622ac8b0cc38
 
@@ -14,7 +14,7 @@
 %global __requires_exclude ^libffmpeg\\.so.*$
 
 Name:           claude-desktop
-Version:        %{deb_version}
+Version:        %{pinned_version}
 # Release starts at 0 so that an official Anthropic "-1" build would replace it.
 Release:        0.2.repack%{?dist}
 Summary:        Desktop application for Claude.ai (repack of the official .deb)

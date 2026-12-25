@@ -6,15 +6,17 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 die() { echo "error: $*" >&2; exit 1; }
 
-# Read packages/NAME/repo.conf into $repo_url, $suite, $key_fingerprint and $max_age_days.
+# Read packages/NAME/repo.conf into $repo_url, $suite, $component, $key_fingerprint and
+# $max_age_days. A package with its own newest.py needs only $repo_url.
 load_package() {
   [[ $1 =~ ^[a-z0-9-]+$ && -f $root/packages/$1/repo.conf ]] || die "no package named '$1'"
   package=$1
   package_dir=$root/packages/$1
-  repo_url='' suite='' key_fingerprint='' max_age_days=''
+  repo_url='' suite='' component=main key_fingerprint='' max_age_days=''
   # shellcheck source=/dev/null
   . "$package_dir/repo.conf"
-  [[ $repo_url == https://* && -n $suite && $key_fingerprint =~ ^[0-9A-F]{40}$ ]] ||
+  [[ $repo_url == https://* ]] &&
+    [[ -e $package_dir/newest.py || (-n $suite && $key_fingerprint =~ ^[0-9A-F]{40}$) ]] ||
     die "$package_dir/repo.conf is not complete"
 }
 
@@ -30,8 +32,8 @@ read_lock() {
 
 # These values come from a server and end up in file names and commands.
 check_entry() {
-  [[ $1 =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "not a version: '$1'"
-  [[ $2 =~ ^pool/[A-Za-z0-9/._-]+_amd64\.deb$ && $2 != *..* ]] || die "not a package path: '$2'"
+  [[ $1 =~ ^([0-9]+:)?[0-9]+(\.[0-9a-z]+)+$ ]] || die "not a version: '$1'"
+  [[ $2 =~ ^[a-z][A-Za-z0-9/._-]*(_amd64\.deb|\.tar\.xz)$ && $2 != *..* ]] || die "not a package path: '$2'"
   [[ $3 =~ ^[0-9a-f]{64}$ ]] || die "not a SHA-256 checksum: '$3'"
 }
 
@@ -80,7 +82,8 @@ release_epoch() {
 # verify_index RELEASE PACKAGES
 verify_index() {
   local want
-  want=$(awk '/^SHA256:/ {f=1; next} /^[^ ]/ {f=0} f && $3 == "main/binary-amd64/Packages" {print $1}' "$1")
+  want=$(awk -v file="$component/binary-amd64/Packages" \
+    '/^SHA256:/ {f=1; next} /^[^ ]/ {f=0} f && $3 == file {print $1}' "$1")
   [[ $want =~ ^[0-9a-f]{64}$ ]] || die "the repository metadata has no checksum for the package index"
   echo "$want  $2" | sha256sum --check --status || die "the package index does not match the signed metadata"
 }
@@ -98,5 +101,9 @@ newest_entry() {
       if (w[1] == "SHA256:") s = w[2]
     }
     if (n == name) print v, p, s
-  }' "$1" | sort -V | tail -n1
+  }' "$1" | sort_versions | tail -n1
 }
+
+# Sort lines that start with a version, the newest last. A Debian epoch, such as "1:", counts more
+# than the rest of the version, and a version without one has the epoch 0.
+sort_versions() { sed -E '/^[0-9]+:/!s/^/0:/' | sort -V | sed 's/^0://'; }

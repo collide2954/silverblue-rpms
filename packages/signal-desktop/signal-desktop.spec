@@ -1,8 +1,8 @@
 # Repack of the official signal-desktop .deb for Fedora 45, including the ostree
 # variants. The program files are copied unmodified; only the packaging is new.
 #
-# deb_version is passed in by build.sh, which has already verified Source0.
-%{!?deb_version: %{error:run build.sh instead of calling rpmbuild directly}}
+# pinned_version is passed in by build.sh, which has already verified Source0.
+%{!?pinned_version: %{error:run build.sh instead of calling rpmbuild directly}}
 
 %global postinst_sha256 2d6e907abbf43a38cb3436d269f33c8c5a81f16d2aec127c414c72749c4aa0a5
 
@@ -14,7 +14,7 @@
 %global __requires_exclude ^libffmpeg\\.so.*$
 
 Name:           signal-desktop
-Version:        %{deb_version}
+Version:        %{pinned_version}
 # Release starts at 0 so that an official "-1" build would replace it.
 Release:        0.1.repack%{?dist}
 Summary:        Private messaging from your desktop (repack of the official .deb)
