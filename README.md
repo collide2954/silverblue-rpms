@@ -6,6 +6,8 @@ app files are not changed. The RPMs are built on your own computer, and no CI is
 | Package | Source | Installs to |
 |:--|:--|:--|
 | `claude-desktop` | Anthropic, `downloads.claude.ai` | `/usr/lib/claude-desktop` |
+| `dotnet-sdk-11.0` | Microsoft, `builds.dotnet.microsoft.com` | `/usr/lib/dotnet` |
+| `gh` | GitHub, `cli.github.com` | `/usr/bin/gh` |
 | `signal-desktop` | Signal, `updates.signal.org` | `/usr/lib/signal-desktop` |
 | `spotify-client` | Spotify, `repository.spotify.com` | `/usr/lib/spotify-client` |
 | `telegram-desktop` | Telegram, `td.telegram.org` | `/usr/lib/telegram-desktop` |
@@ -65,13 +67,13 @@ To go back to an earlier version, check out its commit and build again. To remov
 
 - The repository metadata has a good signature by the key in `packages/NAME/signing-key.asc`, and the
   fingerprint of that key is the one in `repo.conf`.
-- The metadata is not past its end date. Signal and Spotify set no end date, so the limit is 30 days for
-  Signal and 120 days for Spotify.
+- The metadata is not past its end date. Signal, GitHub and Spotify set no end date, so the limit is 30
+  days for Signal, 45 for GitHub and 120 for Spotify.
 - The package index has the checksum that the metadata lists.
 - The new version is not older than the pinned one, and a pinned version keeps its checksum.
 
-Telegram does not publish such a repository, so its folder has a script with other checks. See
-[Telegram](#telegram).
+Telegram and .NET sign something else, so their folders have a script with other checks. See
+[Telegram](#telegram) and [.NET SDK](#net-sdk).
 
 `build.sh` then downloads the pinned file and compares its SHA-256 checksum with the lock file. The build
 runs in a container without a network connection, from a base image that is pinned by digest. It
@@ -82,8 +84,8 @@ Each build of one commit makes the same RPM, to the byte. `packages/NAME/rpm.sha
 result, and `build.sh` fails when a rebuild differs. After a change to a spec, to `repack.macros` or
 to the `Containerfile`, raise `Release` in the spec, delete `rpm.sha256` and build again.
 
-`./test.sh` proves the refusals. It signs a small repository and a small Telegram package with throwaway keys,
-alters one thing at a time and expects an error each time. It also runs ShellCheck.
+`./test.sh` proves the refusals. It signs a small repository, a small Telegram package and a small list of .NET
+releases with throwaway keys, alters one thing at a time and expects an error each time. It also runs ShellCheck.
 
 ## Signal
 
@@ -130,6 +132,31 @@ The install script of the `.deb` adds the repository of Spotify to apt. The pack
 key expires on 14 February 2027. After that, `update.sh` refuses the metadata until you add the new key.
 
 Spotify needs FFmpeg 4 to 7 to play your own music files. Fedora 45 has FFmpeg 9, so expect that only streaming works.
+
+## GitHub CLI
+
+GitHub also publishes a proof that its own release workflow built the `.deb`. This command checks it, and needs a
+`gh` that is logged in:
+
+```bash
+gh attestation verify ./cache/gh_2.108.0_amd64.deb --repo cli/cli
+```
+
+Fedora 45 has a `gh` package too. It is some versions older, and `rpm-ostree upgrade` updates it.
+
+## .NET SDK
+
+Microsoft signs its list of .NET releases, and the list has a checksum of each file.
+`packages/dotnet-sdk-11.0/newest.py` verifies the signature with one DigiCert root certificate, accepts
+only the certificate of the .NET release team, and compares the download with the list. The list has an end
+date.
+
+The package holds the SDK and the .NET and ASP.NET Core runtimes. Two small files are new:
+
+- `/etc/dotnet/install_location` tells the apps that you build where the runtime is.
+- `userlocal` makes `dotnet workload install` write to your home folder, because `/usr` is read-only.
+
+Fedora 45 has its own `dotnet-sdk-11.0`, built from source. The two cannot be installed together.
 
 ## Limits
 
