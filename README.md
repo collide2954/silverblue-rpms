@@ -1,14 +1,16 @@
 # silverblue-rpms
 
-Scripts that repack the official `.deb` of an app as an RPM package for Fedora Silverblue 45. The app files
-are not changed. The RPMs are built on your own computer, and no CI is used.
+Scripts that repack the official Linux download of an app as an RPM package for Fedora Silverblue 45. The
+app files are not changed. The RPMs are built on your own computer, and no CI is used.
 
 | Package | Source | Installs to |
 |:--|:--|:--|
 | `claude-desktop` | Anthropic, `downloads.claude.ai` | `/usr/lib/claude-desktop` |
 | `signal-desktop` | Signal, `updates.signal.org` | `/usr/lib/signal-desktop` |
+| `spotify-client` | Spotify, `repository.spotify.com` | `/usr/lib/spotify-client` |
+| `telegram-desktop` | Telegram, `td.telegram.org` | `/usr/lib/telegram-desktop` |
 
-Neither vendor supports its app on Fedora.
+Anthropic, Signal and Spotify do not support their apps on Fedora.
 
 ## Build and install
 
@@ -63,11 +65,15 @@ To go back to an earlier version, check out its commit and build again. To remov
 
 - The repository metadata has a good signature by the key in `packages/NAME/signing-key.asc`, and the
   fingerprint of that key is the one in `repo.conf`.
-- The metadata is not past its end date. Signal sets no end date, so the limit is 30 days.
+- The metadata is not past its end date. Signal and Spotify set no end date, so the limit is 30 days for
+  Signal and 120 days for Spotify.
 - The package index has the checksum that the metadata lists.
 - The new version is not older than the pinned one, and a pinned version keeps its checksum.
 
-`build.sh` then downloads the pinned `.deb` and compares its SHA-256 checksum with the lock file. The build
+Telegram does not publish such a repository, so its folder has a script with other checks. See
+[Telegram](#telegram).
+
+`build.sh` then downloads the pinned file and compares its SHA-256 checksum with the lock file. The build
 runs in a container without a network connection, from a base image that is pinned by digest. It
 stops when a new release brings a different install script, a new setuid file or a new folder, so
 that you can read the change first.
@@ -76,8 +82,8 @@ Each build of one commit makes the same RPM, to the byte. `packages/NAME/rpm.sha
 result, and `build.sh` fails when a rebuild differs. After a change to a spec, to `repack.macros` or
 to the `Containerfile`, raise `Release` in the spec, delete `rpm.sha256` and build again.
 
-`./test.sh` proves the refusals. It signs a small repository with a throwaway key, alters it in 15
-ways and expects an error each time. It also runs ShellCheck.
+`./test.sh` proves the refusals. It signs a small repository and a small Telegram package with throwaway keys,
+alters one thing at a time and expects an error each time. It also runs ShellCheck.
 
 ## Signal
 
@@ -100,11 +106,40 @@ The package differs from the `.deb` in three ways:
 - All four polkit actions are installed. The `.deb` leaves out the one for a new linked device, and that
   step then fails.
 
+## Telegram
+
+Telegram does not sign the archive on its download page. It signs the package that the app downloads to
+update itself. `packages/telegram-desktop/newest.py` verifies that package with the root key of Telegram, and
+needs the two signatures that a stable version must have. It then compares each file in the archive with
+the signed files.
+
+The updater of the app is turned off, because it would ask for the root password to replace files that belong to
+the RPM. Telegram turns it off when a file in `externalupdater.d`, next to the program, names the program. The
+package has that file and leaves out the program `Updater`. The build fails if a new version stops
+reading that folder.
+
+The archive lacks a menu entry, icons and a license. Those are in `packages/telegram-desktop/files`, copied from the
+source of version 7.5.4.
+
+Telegram also publishes its app on [Flathub](https://flathub.org/apps/org.telegram.desktop). That one runs in
+a sandbox and updates with your other Flatpaks.
+
+## Spotify
+
+The install script of the `.deb` adds the repository of Spotify to apt. The package leaves that out. The signing
+key expires on 14 February 2027. After that, `update.sh` refuses the metadata until you add the new key.
+
+Spotify needs FFmpeg 4 to 7 to play your own music files. Fedora 45 has FFmpeg 9, so expect that only streaming works.
+
 ## Limits
 
+- Spotify turns the sandbox of Chromium off for all its processes. The program does this itself, so each
+  package of Spotify has it.
+- The list of Telegram versions is not signed. Someone who controls that site can hide a new version, but
+  cannot offer a changed one.
 - The main window of Signal runs outside the sandbox of Chromium. Signal chose this in its source, so
   each build of Signal has it. The other windows are inside.
-- Signal and Claude run with your own permissions and can read your home folder. Fedora does not
+- The apps run with your own permissions and can read your home folder. Fedora does not
   confine them as a Flatpak would.
 - The RPMs are not signed. Install them from `out/` right after the build.
 - A signature shows who published a file. It does not show that the program is free of bugs.
@@ -115,6 +150,7 @@ The package differs from the `.deb` in three ways:
 1. Create `packages/NAME` with `repo.conf`, `signing-key.asc` and `NAME.spec`. Start from the files of
    `signal-desktop`.
 2. Confirm the fingerprint of the key in a second place, and name that place in `repo.conf`.
+   For a vendor without a signed Debian repository, write a `newest.py` like the one of `telegram-desktop`.
 3. Read the install script of the `.deb`. Do its work in the spec, without scriptlets.
 4. Run `./update.sh NAME`, `./build.sh NAME` and `./test.sh`.
 
