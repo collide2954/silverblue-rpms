@@ -167,9 +167,11 @@ also compares the version inside the program with the pinned one.
 
 The client never updates itself on Linux. It shows a notice when a new version is out.
 
-The AppImage lacks the add-on that shows the sync state in the file manager. Fedora 45 has an older
-`nextcloud-client` with that add-on, and Nextcloud publishes its client on
-[Flathub](https://flathub.org/apps/com.nextcloud.desktopclient.nextcloud) too.
+The AppImage lacks the add-on that shows the sync state in Files, the file manager of GNOME. The package adds
+it from `packages/nextcloud-client/files`, a copy of the script and icons in the source of version 35.0.7. When
+Files is installed, `nautilus-python` is a required dependency, because it loads the add-on.
+
+Nextcloud also publishes its client on [Flathub](https://flathub.org/apps/com.nextcloud.desktopclient.nextcloud).
 
 ## Limits
 

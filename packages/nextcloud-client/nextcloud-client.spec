@@ -14,11 +14,13 @@
 Name:           nextcloud-client
 Version:        %{pinned_version}
 # Release starts at 0 so that a "-1" build of Fedora would replace it.
-Release:        0.1.repack%{?dist}
+Release:        0.2.repack%{?dist}
 Summary:        Nextcloud desktop sync client (repack of the official AppImage)
 License:        GPL-2.0-or-later
 URL:            https://nextcloud.com
 Source0:        nextcloud-client-%{version}.AppImage
+# The AppImage lacks the add-on for Files, the file manager of GNOME. The folder files/ has its
+# script and icons from the source of the client at v35.0.7.
 ExclusiveArch:  x86_64
 BuildRequires:  binutils
 BuildRequires:  desktop-file-utils
@@ -34,6 +36,8 @@ Requires:       libX11-xcb%{?_isa}
 Requires:       libgcc%{?_isa}
 Requires:       libstdc++%{?_isa}
 Requires:       libxcb%{?_isa}
+# Files loads the add-on through this package.
+Requires:       (nautilus-python if nautilus)
 # The login is stored in the keyring. Without one, the app asks for it at each start.
 Recommends:     (oo7-daemon or gnome-keyring or kf6-kwallet)
 # Virtual files are a FUSE file system.
@@ -42,7 +46,8 @@ Recommends:     xdg-utils
 
 %description
 The Nextcloud desktop client, repackaged from the AppImage that Nextcloud publishes for
-Linux. This is not a Nextcloud package. It has no add-on for the file manager.
+Linux. This is not a Nextcloud package. It includes the add-on that shows the sync state
+in Files, the file manager of GNOME.
 
 %prep
 %setup -q -c -T
@@ -66,6 +71,14 @@ cp -a root/usr/share/{applications,icons,nextcloud} %{buildroot}%{_datadir}/
 chmod -R u=rwX,go=rX %{buildroot}%{appdir} %{buildroot}%{_datadir}
 ln -s ../lib/nextcloud-client/bin/nextcloud %{buildroot}%{_bindir}/nextcloud
 
+files=%{_sourcedir}/files
+install -Dpm0644 $files/syncstate.py %{buildroot}%{_datadir}/nautilus-python/extensions/syncstate-Nextcloud.py
+for icon in $files/icons/*/*.png; do
+  size=$(basename "$(dirname "$icon")")
+  install -Dpm0644 "$icon" \
+    "%{buildroot}%{_datadir}/icons/hicolor/${size}x$size/apps/Nextcloud_$(basename "$icon")"
+done
+
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/com.nextcloud.desktopclient.nextcloud.desktop
 # The signature does not name the version, so an old AppImage could come under a new name.
@@ -88,4 +101,6 @@ test -z "$(find %{buildroot} ! -type l -perm /022)"
 %{appdir}
 %{_datadir}/applications/com.nextcloud.desktopclient.nextcloud.desktop
 %{_datadir}/icons/hicolor/512x512/apps/com.nextcloud.desktopclient.nextcloud.png
+%{_datadir}/icons/hicolor/*/apps/Nextcloud_*.png
+%{_datadir}/nautilus-python
 %{_datadir}/nextcloud
