@@ -8,6 +8,7 @@ app files are not changed. The RPMs are built on your own computer, and no CI is
 | `claude-desktop` | Anthropic, `downloads.claude.ai` | `/usr/lib/claude-desktop` |
 | `dotnet-sdk-11.0` | Microsoft, `builds.dotnet.microsoft.com` | `/usr/lib/dotnet` |
 | `gh` | GitHub, `cli.github.com` | `/usr/bin/gh` |
+| `nextcloud-client` | Nextcloud, `github.com/nextcloud-releases` | `/usr/lib/nextcloud-client` |
 | `signal-desktop` | Signal, `updates.signal.org` | `/usr/lib/signal-desktop` |
 | `spotify-client` | Spotify, `repository.spotify.com` | `/usr/lib/spotify-client` |
 | `telegram-desktop` | Telegram, `td.telegram.org` | `/usr/lib/telegram-desktop` |
@@ -72,8 +73,8 @@ To go back to an earlier version, check out its commit and build again. To remov
 - The package index has the checksum that the metadata lists.
 - The new version is not older than the pinned one, and a pinned version keeps its checksum.
 
-Telegram and .NET sign something else, so their folders have a script with other checks. See
-[Telegram](#telegram) and [.NET SDK](#net-sdk).
+Telegram, .NET and Nextcloud sign something else, so their folders have a script with other checks. See
+[Telegram](#telegram), [.NET SDK](#net-sdk) and [Nextcloud](#nextcloud).
 
 `build.sh` then downloads the pinned file and compares its SHA-256 checksum with the lock file. The build
 runs in a container without a network connection, from a base image that is pinned by digest. It
@@ -84,8 +85,8 @@ Each build of one commit makes the same RPM, to the byte. `packages/NAME/rpm.sha
 result, and `build.sh` fails when a rebuild differs. After a change to a spec, to `repack.macros` or
 to the `Containerfile`, raise `Release` in the spec, delete `rpm.sha256` and build again.
 
-`./test.sh` proves the refusals. It signs a small repository, a small Telegram package and a small list of .NET
-releases with throwaway keys, alters one thing at a time and expects an error each time. It also runs ShellCheck.
+`./test.sh` proves the refusals. It makes small copies of the files that the vendors sign, signs them with
+throwaway keys, alters one thing at a time and expects an error each time. It also runs ShellCheck.
 
 ## Signal
 
@@ -158,12 +159,26 @@ The package holds the SDK and the .NET and ASP.NET Core runtimes. Two small file
 
 Fedora 45 has its own `dotnet-sdk-11.0`, built from source. The two cannot be installed together.
 
+## Nextcloud
+
+Nextcloud publishes its Linux client only as an AppImage and signs that file with its PGP key.
+`packages/nextcloud-client/newest.py` verifies the signature. The signature does not name the version, so the build
+also compares the version inside the program with the pinned one.
+
+The client never updates itself on Linux. It shows a notice when a new version is out.
+
+The AppImage lacks the add-on that shows the sync state in the file manager. Fedora 45 has an older
+`nextcloud-client` with that add-on, and Nextcloud publishes its client on
+[Flathub](https://flathub.org/apps/com.nextcloud.desktopclient.nextcloud) too.
+
 ## Limits
 
 - Spotify turns the sandbox of Chromium off for all its processes. The program does this itself, so each
   package of Spotify has it.
-- The list of Telegram versions is not signed. Someone who controls that site can hide a new version, but
-  cannot offer a changed one.
+- The lists of Telegram and Nextcloud versions are not signed. Someone who controls those sites can hide a new
+  version, but cannot offer a changed one.
+- Nextcloud brings its own copies of Qt and OpenSSL. A security fix in them arrives only with a new version of
+  the client.
 - The main window of Signal runs outside the sandbox of Chromium. Signal chose this in its source, so
   each build of Signal has it. The other windows are inside.
 - The apps run with your own permissions and can read your home folder. Fedora does not
