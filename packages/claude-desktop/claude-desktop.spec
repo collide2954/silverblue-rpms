@@ -4,13 +4,7 @@
 # deb_version is passed in by build.sh, which has already verified Source0.
 %{!?deb_version: %{error:run build.sh instead of calling rpmbuild directly}}
 
-# Prebuilt binaries: do not strip, rewrite shebangs, or emit debuginfo.
-%global debug_package %{nil}
-%global __os_install_post %{nil}
-%global _build_id_links none
-%global source_date_epoch_from_changelog 0
-# The default (level 19, one thread) takes several minutes for little gain.
-%global _binary_payload w10T0.zstdio
+%global postinst_sha256 24b3ed401450bd32c39383357e69ef4ca32d7ff0aabc52bdb887622ac8b0cc38
 
 %global appdir %{_prefix}/lib/claude-desktop
 
@@ -64,6 +58,9 @@ and Anthropic does not support the app on Fedora.
 ar x %{SOURCE0}
 mkdir root
 tar -xf data.tar.* -C root --no-same-owner -p
+# This spec does by hand what the install script of the .deb does on Fedora. A release
+# with a different script stops here. Read the script, then change the checksum.
+tar -xOf control.tar.* ./postinst | sha256sum | grep -q '^%{postinst_sha256} '
 
 %install
 cp -a root/usr %{buildroot}/
@@ -93,6 +90,8 @@ test -x %{buildroot}%{appdir}/claude-desktop
 test -x %{buildroot}%{appdir}/resources/cowork-linux-helper
 grep -q ' %{appdir}/resources/gnome-search-provider/searchProvider.js$' \
   %{buildroot}%{_datadir}/dbus-1/services/com.anthropic.Claude.SearchProvider.service
+# No other file may run as root.
+test "$(find %{buildroot} -perm /7000)" = %{buildroot}%{appdir}/chrome-sandbox
 # Fail if the .deb starts installing outside /usr, which this spec would miss.
 test "$(ls root)" = usr
 
