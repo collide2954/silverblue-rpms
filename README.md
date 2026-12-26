@@ -214,6 +214,24 @@ The Flatpak runs in a sandbox and updates with your other Flatpaks. It keeps its
 `~/.var/app/com.bitwarden.desktop`, and this package uses `~/.config/Bitwarden`, so log in again after a change
 from one to the other.
 
+## Background apps
+
+GNOME lists apps that run without a window at the bottom of its system menu, under "Background Apps". It takes that
+list from the desktop portal, which knows only Flatpaks. The extension in `background-apps/` adds the apps of this
+repository to the same menu. A click on an app opens its window again, and the button next to it quits the app.
+
+1. Install the extension for your user:
+
+   ```bash
+   ./background-apps/install.sh
+   ```
+
+2. Log out and in again.
+
+The extension reads the list of running programs only when you open the system menu. GNOME turns it off after an upgrade
+to a new major version. Then test it with that version and add the number to `background-apps/metadata.json`. To remove
+the extension, run `gnome-extensions uninstall background-apps@silverblue-rpms`.
+
 ## Limits
 
 - Spotify turns the sandbox of Chromium off for all its processes. The program does this itself, so each
@@ -238,7 +256,8 @@ from one to the other.
 2. Confirm the fingerprint of the key in a second place, and name that place in `repo.conf`.
    For a vendor without a signed Debian repository, write a `newest.py` like the one of `telegram-desktop`.
 3. Read the install script of the `.deb`. Do its work in the spec, without scriptlets.
-4. Run `./update.sh NAME`, `./build.sh NAME` and `./test.sh`.
+4. If the app has a menu entry, add it to the list in `background-apps/extension.js`.
+5. Run `./update.sh NAME`, `./build.sh NAME` and `./test.sh`.
 
 ## Files
 
@@ -250,6 +269,7 @@ from one to the other.
 | `lib.sh` | Functions that the scripts share |
 | `Containerfile` | The build image |
 | `repack.macros` | RPM settings for every spec |
+| `background-apps/` | The extension for GNOME that lists these apps in the "Background Apps" menu |
 | `packages/` | A folder for each package, with its spec, signing key, pinned version and RPM checksum |
 
 Git ignores `cache/` (the downloads) and `out/` (the RPMs).

@@ -1,0 +1,6 @@
+{
+  "uuid": "background-apps@silverblue-rpms",
+  "name": "Background Apps for RPMs",
+  "description": "Lists the apps of silverblue-rpms in the Background Apps menu. GNOME itself lists only Flatpaks there.",
+  "shell-version": ["51"]
+}

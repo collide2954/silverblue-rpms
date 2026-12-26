@@ -132,6 +132,12 @@ refuses "altered .deb" build.sh "does not match the pinned checksum"
 # The checks that belong to one package.
 for file in "$here"/packages/*/test_*.py; do python3 -I "$file" || failed=1; done
 
+# The extension for GNOME lists every app that has a menu entry.
+while read -r entry; do
+  if grep -qF "'$entry': {" "$here/background-apps/extension.js"; then ok "background-apps: $entry"
+  else bad "background-apps/extension.js does not list $entry"; fi
+done < <(sed -n 's|^%{_datadir}/applications/\(.*\)\.desktop$|\1|p' "$here"/packages/*/*.spec)
+
 # The README names every file and folder at the top level.
 for entry in $(git -C "$here" ls-files --cached --others --exclude-standard | cut -d/ -f1 | sort -u); do
   case $entry in README.md | .gitignore) continue ;; esac
@@ -139,7 +145,7 @@ for entry in $(git -C "$here" ls-files --cached --others --exclude-standard | cu
 done
 
 image=$(podman build --quiet - <"$here/Containerfile")
-if podman run --rm -i --network=none "$image" bash -c 'mkdir /src && cd /src && tar -x && shellcheck -x *.sh packages/*/*.sh' \
-  < <(cd "$here" && tar -c ./*.sh packages/*/*.sh); then ok "shellcheck"; else bad "shellcheck"; fi
+if podman run --rm -i --network=none "$image" bash -c 'mkdir /src && cd /src && tar -x && shellcheck -x *.sh */*.sh packages/*/*.sh' \
+  < <(cd "$here" && tar -c ./*.sh background-apps/*.sh packages/*/*.sh); then ok "shellcheck"; else bad "shellcheck"; fi
 
 [ "$failed" = 0 ] || exit 1
