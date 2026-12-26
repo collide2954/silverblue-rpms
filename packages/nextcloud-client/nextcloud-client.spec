@@ -14,7 +14,7 @@
 Name:           nextcloud-client
 Version:        %{pinned_version}
 # Release starts at 0 so that a "-1" build of Fedora would replace it.
-Release:        0.2.repack%{?dist}
+Release:        0.3.repack%{?dist}
 Summary:        Nextcloud desktop sync client (repack of the official AppImage)
 License:        GPL-2.0-or-later
 URL:            https://nextcloud.com
@@ -30,6 +30,8 @@ Requires:       ca-certificates
 Requires:       hicolor-icon-theme
 # The libraries that the app takes from the system.
 Requires:       fontconfig%{?_isa}
+# Virtual files are a FUSE file system.
+Requires:       fuse3
 Requires:       glibc%{?_isa}
 Requires:       libX11%{?_isa}
 Requires:       libX11-xcb%{?_isa}
@@ -66,7 +68,10 @@ rmdir root/usr/share/pixmaps
 
 %install
 install -d %{buildroot}%{appdir} %{buildroot}%{_bindir} %{buildroot}%{_datadir}
-cp -a root/usr/{bin,etc,lib,plugins,qml,translations} %{buildroot}%{appdir}/
+cp -a root/usr/{bin,lib,plugins,qml,translations} %{buildroot}%{appdir}/
+# The client reads the settings of its virtual files from its own folder only when it runs as an
+# AppImage. Without them, it crashes as soon as a folder uses virtual files.
+install -Dpm0644 root/usr/etc/xdg/openvfs/config.json %{buildroot}%{_sysconfdir}/xdg/openvfs/config.json
 cp -a root/usr/share/{applications,icons,nextcloud} %{buildroot}%{_datadir}/
 chmod -R u=rwX,go=rX %{buildroot}%{appdir} %{buildroot}%{_datadir}
 ln -s ../lib/nextcloud-client/bin/nextcloud %{buildroot}%{_bindir}/nextcloud
@@ -92,11 +97,15 @@ find . -name '*.so*' -printf '%%f\n' | LC_ALL=C sort -u >$OLDPWD/bundled
 cd - >/dev/null
 test "$(echo $(LC_ALL=C comm -23 needed bundled))" = "ld-linux-x86-64.so.2 libX11-xcb.so.1 libX11.so.6\
  libc.so.6 libfontconfig.so.1 libgcc_s.so.1 libm.so.6 libresolv.so.2 libstdc++.so.6 libxcb.so.1"
+# Fail if a release brings other settings than the ones that %%install copies.
+test "$(cd root/usr/etc && find . -type f)" = "./xdg/openvfs/config.json"
 # No file runs as root, and only the owner can write.
 test -z "$(find %{buildroot} -perm /7000)"
 test -z "$(find %{buildroot} ! -type l -perm /022)"
 
 %files
+%dir %{_sysconfdir}/xdg/openvfs
+%config(noreplace) %{_sysconfdir}/xdg/openvfs/config.json
 %{_bindir}/nextcloud
 %{appdir}
 %{_datadir}/applications/com.nextcloud.desktopclient.nextcloud.desktop

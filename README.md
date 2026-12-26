@@ -172,6 +172,19 @@ The AppImage lacks the add-on that shows the sync state in Files, the file manag
 it from `packages/nextcloud-client/files`, a copy of the script and icons in the source of version 35.0.7. When
 Files is installed, `nautilus-python` is a required dependency, because it loads the add-on.
 
+The client can show files that it downloads only when you open them, which it calls virtual files. Their helper reads
+`/etc/xdg/openvfs/config.json`, and the package installs that file. Leave virtual files off for now. Nextcloud calls
+them a beta, and [a broken download can replace the file on the server with a damaged
+one](https://github.com/nextcloud/desktop/issues/11373).
+
+To turn them off, open the settings of the client, click the three dots next to the folder and choose "Disable virtual
+file support". The client then downloads everything. If it crashed while they were on, it aborts at the next start
+until you detach the folder:
+
+```bash
+fusermount3 -uz ~/Nextcloud
+```
+
 Nextcloud also publishes its client on [Flathub](https://flathub.org/apps/com.nextcloud.desktopclient.nextcloud).
 
 ## Bitwarden
