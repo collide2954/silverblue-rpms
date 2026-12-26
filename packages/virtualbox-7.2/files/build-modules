@@ -1,0 +1,39 @@
+#!/usr/bin/bash
+# Compile the kernel modules of VirtualBox for each kernel in this system.
+#
+# The install step of the package runs this file. rpm-ostree repeats that step for every new
+# version of the system, so the modules always fit its kernel. When they do not compile, the
+# update stops and the running system stays as it is.
+set -euo pipefail
+
+source=/usr/share/virtualbox/src/vboxhost
+modules=/usr/lib/modules
+work=$(mktemp -d /tmp/virtualbox-modules.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+
+built=0
+for dir in "$modules"/*/; do
+  kernel=$(basename "$dir")
+  # A folder without a kernel is left over from one that was removed.
+  [ -e "$dir/vmlinuz" ] || continue
+  headers=/usr/src/kernels/$kernel
+  if [ ! -d "$headers" ]; then
+    echo "virtualbox: kernel-devel for $kernel is missing" >&2
+    exit 1
+  fi
+  echo "virtualbox: compiling the modules for $kernel"
+  cp -r "$source" "$work/$kernel"
+  if ! make -C "$work/$kernel" -j"$(nproc)" KERN_VER="$kernel" KERN_DIR="$headers" \
+    >"$work/log" 2>&1; then
+    tail -n 40 "$work/log" >&2
+    echo "virtualbox: the modules do not compile for $kernel" >&2
+    exit 1
+  fi
+  for module in vboxdrv vboxnetflt vboxnetadp; do
+    strip --strip-debug "$work/$kernel/$module.ko"
+    install -Dpm0644 "$work/$kernel/$module.ko" "$dir/extra/virtualbox/$module.ko"
+  done
+  depmod "$kernel"
+  built=$((built + 1))
+done
+[ "$built" -gt 0 ] || { echo "virtualbox: found no kernel in $modules" >&2; exit 1; }

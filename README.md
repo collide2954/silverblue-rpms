@@ -13,6 +13,7 @@ app files are not changed. The RPMs are built on your own computer, and no CI is
 | `signal-desktop` | Signal, `updates.signal.org` | `/usr/lib/signal-desktop` |
 | `spotify-client` | Spotify, `repository.spotify.com` | `/usr/lib/spotify-client` |
 | `telegram-desktop` | Telegram, `td.telegram.org` | `/usr/lib/telegram-desktop` |
+| `virtualbox-7.2` | Oracle, `download.virtualbox.org` | `/usr/lib/virtualbox` |
 
 Anthropic, Signal and Spotify do not support their apps on Fedora.
 
@@ -69,13 +70,14 @@ To go back to an earlier version, check out its commit and build again. To remov
 
 - The repository metadata has a good signature by the key in `packages/NAME/signing-key.asc`, and the
   fingerprint of that key is the one in `repo.conf`.
-- The metadata is not past its end date. Signal, GitHub and Spotify set no end date, so the limit is 30
-  days for Signal, 45 for GitHub and 120 for Spotify.
+- The metadata is not past its end date. Signal, GitHub, Spotify and Oracle set no end date, so the
+  limit is 30 days for Signal, 45 for GitHub, 120 for Spotify and 150 for VirtualBox.
 - The package index has the checksum that the metadata lists.
 - The new version is not older than the pinned one, and a pinned version keeps its checksum.
 
-Telegram, .NET, Nextcloud and Bitwarden do not offer a signed Debian repository, so their folders have a script with other
-checks. See [Telegram](#telegram), [.NET SDK](#net-sdk), [Nextcloud](#nextcloud) and [Bitwarden](#bitwarden).
+Telegram, .NET, Nextcloud and Bitwarden do not offer a signed Debian repository, and this repository takes VirtualBox from
+a signed RPM repository. The folders of these five have a script with other checks. See [Telegram](#telegram),
+[.NET SDK](#net-sdk), [Nextcloud](#nextcloud), [Bitwarden](#bitwarden) and [VirtualBox](#virtualbox).
 
 `build.sh` then downloads the pinned file and compares its SHA-256 checksum with the lock file. The build
 runs in a container without a network connection, from a base image that is pinned by digest. It
@@ -214,6 +216,38 @@ The Flatpak runs in a sandbox and updates with your other Flatpaks. It keeps its
 `~/.var/app/com.bitwarden.desktop`, and this package uses `~/.config/Bitwarden`, so log in again after a change
 from one to the other.
 
+## VirtualBox
+
+Oracle signs the index of its RPM repository. `packages/virtualbox-7.2/newest.py` verifies that signature and follows
+the checksums down to the RPM for Fedora. The package has the additions for guests. It lacks the Extension Pack, which
+has a license of its own and has to be installed into `/usr`.
+
+VirtualBox needs three kernel modules that fit the running kernel. Oracle's installer compiles them once and writes them to
+`/usr`, which is read-only on Silverblue. This package compiles them in its install step. `rpm-ostree` repeats that step
+for each new version of the system, so each version gets modules for its own kernel. That adds one or two minutes to
+every update. If the modules do not compile for a new kernel, the update stops and the running system stays as it is.
+
+Members of the group `vboxusers` can pass USB devices to a machine. On Silverblue, the group is in `/usr/lib/group`, and
+`usermod` changes only `/etc/group`, without an error. So copy the group first, join it, then log out and in again:
+
+```bash
+grep '^vboxusers:' /usr/lib/group | sudo tee -a /etc/group && sudo usermod -aG vboxusers "$USER"
+```
+
+The package differs from the RPM of Oracle in five ways:
+
+- The kernel modules are not signed. With Secure Boot turned on, the kernel refuses them.
+- Five programs are setuid root, because they open the driver. Oracle has a sixth one, `VBoxVolInfo`, which reads the
+  layout of disks for statistics. It works without those rights here.
+- It has a library from Debian, `libvpx` 1.15, that VirtualBox needs to record the screen of a machine. Fedora 45 has only
+  a newer version. Its address and checksum are in `packages/virtualbox-7.2/extra`, and `update.sh` does not look for a new
+  version of it.
+- Two styles for GTK 2 and the module for scripts in Python are left out.
+- If the driver is missing, the `VBox` script names `modprobe` and not the setup tool of Oracle.
+
+[RPM Fusion](https://rpmfusion.org/Configuration) also has VirtualBox for Fedora 45. Its packages compile the modules in the
+same way, and `rpm-ostree upgrade` updates them together with the system.
+
 ## Background apps
 
 GNOME lists apps that run without a window at the bottom of its system menu, under "Background Apps". It takes that
@@ -228,6 +262,8 @@ repository to the same menu. A click on an app opens its window again, and the b
 
 2. Log out and in again.
 
+VirtualBox is not in the list, because it ends with its window.
+
 The extension reads the list of running programs only when you open the system menu. GNOME turns it off after an upgrade
 to a new major version. Then test it with that version and add the number to `background-apps/metadata.json`. To remove
 the extension, run `gnome-extensions uninstall background-apps@silverblue-rpms`.
@@ -239,8 +275,9 @@ the extension, run `gnome-extensions uninstall background-apps@silverblue-rpms`.
 - The signature for Bitwarden is by Flathub, and not by Bitwarden. It proves which archive Flathub used.
 - The lists of Telegram and Nextcloud versions are not signed. Someone who controls those sites can hide a new
   version, but cannot offer a changed one.
-- Nextcloud brings its own copies of Qt and OpenSSL. A security fix in them arrives only with a new version of
-  the client.
+- Nextcloud brings its own copies of Qt and OpenSSL, and VirtualBox its own copy of Qt. A security fix in them arrives
+  only with a new version of the app.
+- The kernel modules of VirtualBox run with full rights. A flaw in them affects the whole computer.
 - The main window of Signal runs outside the sandbox of Chromium. Signal chose this in its source, so
   each build of Signal has it. The other windows are inside.
 - The apps run with your own permissions and can read your home folder. Fedora does not
@@ -255,7 +292,8 @@ the extension, run `gnome-extensions uninstall background-apps@silverblue-rpms`.
    `signal-desktop`.
 2. Confirm the fingerprint of the key in a second place, and name that place in `repo.conf`.
    For a vendor without a signed Debian repository, write a `newest.py` like the one of `telegram-desktop`.
-3. Read the install script of the `.deb`. Do its work in the spec, without scriptlets.
+3. Read the install script of the `.deb`. Do its work in the spec, without scriptlets. Only VirtualBox has one, because
+   its kernel modules depend on the computer.
 4. If the app has a menu entry, add it to the list in `background-apps/extension.js`.
 5. Run `./update.sh NAME`, `./build.sh NAME` and `./test.sh`.
 
