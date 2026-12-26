@@ -12,17 +12,29 @@ read_lock "$package_dir/lock"
 version=${version#*:}
 case $path in
   *.deb) source=$root/cache/${package}_${version}_amd64.deb ;;
+  *.rpm) source=$root/cache/$package-$version.x86_64.rpm ;;
   *.AppImage) source=$root/cache/$package-$version.AppImage ;;
   *) source=$root/cache/$package-$version.tar.${path##*.} ;;
 esac
-if [ ! -e "$source" ]; then
-  echo "==> Downloading $package $version"
-  mkdir -p "$root/cache"
-  fetch "$repo_url/$path" "$source.part"
-  mv "$source.part" "$source"
+# download URL SHA256 FILE
+download() {
+  if [ ! -e "$3" ]; then
+    echo "==> Downloading $(basename "$3")"
+    mkdir -p "$root/cache"
+    fetch "$1" "$3.part"
+    mv "$3.part" "$3"
+  fi
+  echo "$2  $3" | sha256sum --check --status ||
+    die "$3 does not match the pinned checksum. Delete it and try again."
+}
+download "$repo_url/$path" "$sha256" "$source"
+sources=("$source")
+# A package can need a second file. Its line in "extra" is a checksum and an address.
+if [ -e "$package_dir/extra" ]; then
+  read -r extra_sha256 extra_url <"$package_dir/extra"
+  sources+=("$root/cache/${extra_url##*/}")
+  download "$extra_url" "$extra_sha256" "${sources[1]}"
 fi
-echo "$sha256  $source" | sha256sum --check --status ||
-  die "$source does not match the pinned checksum. Delete it and try again."
 
 echo "==> Preparing the build image"
 image=$(podman build --quiet - <"$root/Containerfile")
@@ -31,7 +43,7 @@ image=$(podman build --quiet - <"$root/Containerfile")
 work=$(mktemp -d -p /var/tmp)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/in" "$work/out"
-cp --reflink=auto "$source" "$root/repack.macros" "$package_dir/$package.spec" "$work/in/"
+cp --reflink=auto "${sources[@]}" "$root/repack.macros" "$package_dir/$package.spec" "$work/in/"
 if [ -d "$package_dir/files" ]; then cp -r "$package_dir/files" "$work/in/"; fi
 
 # The container has no network, no capabilities and no view of the home folder.

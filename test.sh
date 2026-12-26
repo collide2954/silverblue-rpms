@@ -129,6 +129,11 @@ pin 1.10 x
 mkdir -p "$SITE/pool"; echo altered >"$SITE/pool/demo_1.10_amd64.deb"
 refuses "altered .deb" build.sh "does not match the pinned checksum"
 
+echo x >"$SITE/pool/demo_1.10_amd64.deb"; echo altered >"$SITE/pool/second_amd64.deb"; rm -f "$tmp/repo/cache/"*
+echo "$(sha256sum <<<x | cut -d' ' -f1) https://vendor.test/pool/second_amd64.deb" >"$tmp/repo/packages/demo/extra"
+refuses "altered second file" build.sh "second_amd64.deb does not match the pinned checksum"
+rm "$tmp/repo/packages/demo/extra"
+
 # The checks that belong to one package.
 for file in "$here"/packages/*/test_*.py; do python3 -I "$file" || failed=1; done
 
