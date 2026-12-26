@@ -198,8 +198,11 @@ script uses a folder of its own, so it does not touch your Flatpaks.
 Flathub had version 2026.11.2 five hours after Bitwarden. Until Flathub has a new version, `update.sh` keeps the
 old one and prints a note. The key of Flathub expires on 14 June 2027.
 
-The package differs from the archive in three ways:
+The package differs from the archive in four ways:
 
+- Two format names in the clipboard library are different. The library offers a copied text under three names and
+  delivers it under one, so a paste into another app could stay empty on GNOME. The build checks that nothing else in
+  the program files changed. [The fix for the library](https://github.com/1Password/arboard/pull/261) is still open.
 - It has the polkit file that lets you open the vault with your login password. The app tries to write that file to
   `/usr`, which is read-only on Silverblue.
 - A keyring is a required dependency. Without one, the app writes its access token to the disk as plain text.
