@@ -33,7 +33,7 @@ read_lock() {
 # These values come from a server and end up in file names and commands.
 check_entry() {
   [[ $1 =~ ^([0-9]+:)?[0-9]+(\.[0-9a-z]+)+$ ]] || die "not a version: '$1'"
-  [[ $2 =~ ^[a-z][A-Za-z0-9/._-]*(_amd64\.deb|\.x86_64\.rpm|\.tar\.(gz|xz)|\.AppImage)$ && $2 != *..* ]] || die "not a package path: '$2'"
+  [[ $2 =~ ^[a-z][A-Za-z0-9/._-]*(_amd64\.deb|\.x86_64\.rpm|\.tar\.(gz|xz)|\.AppImage|\.snap)$ && $2 != *..* ]] || die "not a package path: '$2'"
   [[ $3 =~ ^[0-9a-f]{64}$ ]] || die "not a SHA-256 checksum: '$3'"
 }
 

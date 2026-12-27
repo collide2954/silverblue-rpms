@@ -14,6 +14,7 @@ case $path in
   *.deb) source=$root/cache/${package}_${version}_amd64.deb ;;
   *.rpm) source=$root/cache/$package-$version.x86_64.rpm ;;
   *.AppImage) source=$root/cache/$package-$version.AppImage ;;
+  *.snap) source=$root/cache/$package-$version.snap ;;
   *) source=$root/cache/$package-$version.tar.${path##*.} ;;
 esac
 # download URL SHA256 FILE
