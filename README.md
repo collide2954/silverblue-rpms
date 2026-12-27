@@ -248,25 +248,30 @@ The package differs from the RPM of Oracle in five ways:
 [RPM Fusion](https://rpmfusion.org/Configuration) also has VirtualBox for Fedora 45. Its packages compile the modules in the
 same way, and `rpm-ostree upgrade` updates them together with the system.
 
-## Background apps
+## Extensions for GNOME
 
-GNOME lists apps that run without a window at the bottom of its system menu, under "Background Apps". It takes that
-list from the desktop portal, which knows only Flatpaks. The extension in `background-apps/` adds the apps of this
-repository to the same menu. A click on an app opens its window again, and the button next to it quits the app.
+The repository has two small extensions for GNOME:
 
-1. Install the extension for your user:
+- `background-apps/` adds the apps of this repository to the "Background Apps" menu.
+- `clear-button/` moves the "Clear" button of the notification list from the bottom left to the bottom right.
+
+1. Install the extensions that you want for your user:
 
    ```bash
    ./install-extension.sh background-apps
+   ./install-extension.sh clear-button
    ```
 
 2. Log out and in again.
 
-VirtualBox is not in the list, because it ends with its window.
+GNOME turns an extension off after an upgrade to a new major version. Then test it with that version and add the number
+to its `metadata.json`. To remove an extension, run `gnome-extensions uninstall` with its name, for example
+`clear-button@silverblue-rpms`.
 
-The extension reads the list of running programs only when you open the system menu. GNOME turns it off after an upgrade
-to a new major version. Then test it with that version and add the number to `background-apps/metadata.json`. To remove
-the extension, run `gnome-extensions uninstall background-apps@silverblue-rpms`.
+GNOME lists apps that run without a window at the bottom of its system menu, under "Background Apps". It takes that
+list from the desktop portal, which knows only Flatpaks. The extension adds the apps of this repository to the same
+menu. A click on an app opens its window again, and the button next to it quits the app. The extension reads the list of
+running programs only when you open the system menu. VirtualBox is not in the list, because it ends with its window.
 
 ## Limits
 
@@ -304,11 +309,12 @@ the extension, run `gnome-extensions uninstall background-apps@silverblue-rpms`.
 | `build.sh` | Builds a pinned version in the container |
 | `update.sh` | Verifies the vendor's metadata and pins the newest version |
 | `test.sh` | Tests the scripts |
-| `install-extension.sh` | Installs an extension for GNOME |
+| `install-extension.sh` | Installs one of the extensions for GNOME |
 | `lib.sh` | Functions that the scripts share |
 | `Containerfile` | The build image |
 | `repack.macros` | RPM settings for every spec |
 | `background-apps/` | The extension for GNOME that lists these apps in the "Background Apps" menu |
+| `clear-button/` | The extension for GNOME that moves the "Clear" button to the right |
 | `packages/` | A folder for each package, with its spec, signing key, pinned version and RPM checksum |
 
 Git ignores `cache/` (the downloads) and `out/` (the RPMs).

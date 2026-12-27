@@ -1,0 +1,6 @@
+{
+  "uuid": "clear-button@silverblue-rpms",
+  "name": "Clear Button on the Right",
+  "description": "Moves the Clear button of the notification list from the bottom left to the bottom right.",
+  "shell-version": ["51"]
+}

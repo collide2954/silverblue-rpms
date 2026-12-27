@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 folder=${1:-}
 folder=${folder%/}
 if [ ! -f "./$folder/metadata.json" ]; then
-  echo "usage: ./install-extension.sh background-apps" >&2
+  echo "usage: ./install-extension.sh background-apps|clear-button" >&2
   exit 2
 fi
 uuid=$folder@silverblue-rpms
