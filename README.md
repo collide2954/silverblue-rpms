@@ -6,6 +6,7 @@ app files are not changed. The RPMs are built on your own computer, and no CI is
 | Package | Source | Installs to |
 |:--|:--|:--|
 | `bitwarden` | Bitwarden, `github.com/bitwarden/clients` | `/usr/lib/bitwarden` |
+| `blender` | Blender Foundation, `api.snapcraft.io` | `/usr/lib/blender` |
 | `claude-desktop` | Anthropic, `downloads.claude.ai` | `/usr/lib/claude-desktop` |
 | `dotnet-sdk-11.0` | Microsoft, `builds.dotnet.microsoft.com` | `/usr/lib/dotnet` |
 | `gh` | GitHub, `cli.github.com` | `/usr/bin/gh` |
@@ -75,9 +76,10 @@ To go back to an earlier version, check out its commit and build again. To remov
 - The package index has the checksum that the metadata lists.
 - The new version is not older than the pinned one, and a pinned version keeps its checksum.
 
-Telegram, .NET, Nextcloud and Bitwarden do not offer a signed Debian repository, and this repository takes VirtualBox from
-a signed RPM repository. The folders of these five have a script with other checks. See [Telegram](#telegram),
-[.NET SDK](#net-sdk), [Nextcloud](#nextcloud), [Bitwarden](#bitwarden) and [VirtualBox](#virtualbox).
+Telegram, .NET, Nextcloud, Bitwarden and Blender do not offer a signed Debian repository, and this repository takes
+VirtualBox from a signed RPM repository. The folders of these six have a script with other checks. See
+[Telegram](#telegram), [.NET SDK](#net-sdk), [Nextcloud](#nextcloud), [Bitwarden](#bitwarden),
+[VirtualBox](#virtualbox) and [Blender](#blender).
 
 `build.sh` then downloads the pinned file and compares its SHA-256 checksum with the lock file. The build
 runs in a container without a network connection, from a base image that is pinned by digest. It
@@ -248,6 +250,27 @@ The package differs from the RPM of Oracle in five ways:
 [RPM Fusion](https://rpmfusion.org/Configuration) also has VirtualBox for Fedora 45. Its packages compile the modules in the
 same way, and `rpm-ostree upgrade` updates them together with the system.
 
+## Blender
+
+`blender.org` lists a checksum for each download and does not sign it. The Blender Foundation publishes the same program
+files on the [Snap store](https://snapcraft.io/blender), as a verified publisher. The store signs the checksum of each
+snap together with the account of its publisher. `packages/blender/newest.py` verifies that signature, up to the root
+key of the store in `packages/blender/root-key.txt`, and pins the snap. The package `snapd` of Fedora has the same root
+key.
+
+For version 5.3.1, all 5,693 files of the archive on `blender.org` were compared with the snap. Only the icon name in the
+menu entry is different, and the package has the name from the archive. The snap also has a start script and copies of
+X11 libraries, which the package leaves out.
+
+- The package adds compiled copies of the Python files of Blender. `/usr` is read-only on Silverblue, so without them
+  Blender would compile these files again at each start.
+- It adds the thumbnails of `.blend` files to the file manager.
+- It takes about 1.3 GB on the disk.
+- Cycles can use graphics cards of NVIDIA, AMD and Intel Arc if their drivers are installed. On other computers it renders
+  on the processor.
+- Fedora has its own package with the name `blender`. Install one of the two.
+- The store does not sign which version is the newest one. A wrong answer could hide an update.
+
 ## Extensions for GNOME
 
 The repository has two small extensions for GNOME:
@@ -271,7 +294,7 @@ to its `metadata.json`. To remove an extension, run `gnome-extensions uninstall`
 GNOME lists apps that run without a window at the bottom of its system menu, under "Background Apps". It takes that
 list from the desktop portal, which knows only Flatpaks. The extension adds the apps of this repository to the same
 menu. A click on an app opens its window again, and the button next to it quits the app. The extension reads the list of
-running programs only when you open the system menu. VirtualBox is not in the list, because it ends with its window.
+running programs only when you open the system menu. VirtualBox and Blender are not in the list, because they end with their window.
 
 ## Limits
 
