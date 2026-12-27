@@ -152,7 +152,7 @@ for entry in $(git -C "$here" ls-files --cached --others --exclude-standard | cu
 done
 
 image=$(podman build --quiet - <"$here/Containerfile")
-if podman run --rm -i --network=none "$image" bash -c 'mkdir /src && cd /src && tar -x && shellcheck -x *.sh */*.sh packages/*/*.sh packages/*/files/build-modules' \
-  < <(cd "$here" && tar -c ./*.sh background-apps/*.sh packages/*/*.sh packages/*/files/build-modules); then ok "shellcheck"; else bad "shellcheck"; fi
+if podman run --rm -i --network=none "$image" bash -c 'mkdir /src && cd /src && tar -x && shellcheck -x *.sh packages/*/*.sh packages/*/files/build-modules' \
+  < <(cd "$here" && tar -c ./*.sh packages/*/*.sh packages/*/files/build-modules); then ok "shellcheck"; else bad "shellcheck"; fi
 
 [ "$failed" = 0 ] || exit 1

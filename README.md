@@ -257,7 +257,7 @@ repository to the same menu. A click on an app opens its window again, and the b
 1. Install the extension for your user:
 
    ```bash
-   ./background-apps/install.sh
+   ./install-extension.sh background-apps
    ```
 
 2. Log out and in again.
@@ -304,6 +304,7 @@ the extension, run `gnome-extensions uninstall background-apps@silverblue-rpms`.
 | `build.sh` | Builds a pinned version in the container |
 | `update.sh` | Verifies the vendor's metadata and pins the newest version |
 | `test.sh` | Tests the scripts |
+| `install-extension.sh` | Installs an extension for GNOME |
 | `lib.sh` | Functions that the scripts share |
 | `Containerfile` | The build image |
 | `repack.macros` | RPM settings for every spec |
