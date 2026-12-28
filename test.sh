@@ -54,15 +54,16 @@ trust() {
 lock=$tmp/repo/packages/demo/lock
 pin() { rm -f "$lock"; trust vendor; site "$1" "$2"; sign vendor; "$tmp/repo/update.sh" demo >/dev/null; }
 
+# accepts NAME SCRIPT MESSAGE [OPTION...]
 accepts() {
-  if out=$("$tmp/repo/$2" demo 2>&1) && [[ $out == *"$3"* ]]; then ok "$1"; else bad "$1: $out"; fi
+  if out=$("$tmp/repo/$2" demo "${@:4}" 2>&1) && [[ $out == *"$3"* ]]; then ok "$1"; else bad "$1: $out"; fi
 }
 # The message has to match, so that a refusal for another reason is not counted.
 # The pinned version has to stay as it was.
 refuses() {
   local before after
   before=$(cat "$lock" 2>/dev/null || true)
-  if out=$("$tmp/repo/$2" demo 2>&1); then bad "$1: accepted"
+  if out=$("$tmp/repo/$2" demo "${@:4}" 2>&1); then bad "$1: accepted"
   elif [[ $out != *"$3"* ]]; then bad "$1: $out"
   else
     after=$(cat "$lock" 2>/dev/null || true)
@@ -133,6 +134,58 @@ echo x >"$SITE/pool/demo_1.10_amd64.deb"; echo altered >"$SITE/pool/second_amd64
 echo "$(sha256sum <<<x | cut -d' ' -f1) https://vendor.test/pool/second_amd64.deb" >"$tmp/repo/packages/demo/extra"
 refuses "altered second file" build.sh "second_amd64.deb does not match the pinned checksum"
 rm "$tmp/repo/packages/demo/extra"
+
+refuses "options for a repacked package" build.sh "takes no options" --fast
+
+# A package from a Git repository. Git reads a local folder in place of the server.
+rm -rf "$tmp/repo/packages/demo" "$tmp/repo/cache" "$tmp/repo/out"; mkdir "$tmp/repo/packages/demo"
+printf '[url "file://%s/git/"]\ninsteadOf = https://git.test/\n[user]\nname = t\nemail = t@git.test\n' "$tmp" >"$tmp/gitconfig"
+export GIT_CONFIG_GLOBAL=$tmp/gitconfig
+printf 'git_url=https://git.test/demo\ngit_branch=patches\ngit_build=./build.sh\ngit_rpms=out\nupstream_url=https://git.test/upstream\n' \
+  >"$tmp/repo/packages/demo/repo.conf"
+git init --quiet --initial-branch=patches "$tmp/git/demo"
+git init --quiet --initial-branch=main "$tmp/git/upstream"
+# commit REPOSITORY DATE: commit all files.
+commit() {
+  git -C "$tmp/git/$1" add --all
+  GIT_COMMITTER_DATE="$2 12:00 +0000" git -C "$tmp/git/$1" commit --quiet --allow-empty --message="$2"
+}
+commit upstream 2026-01-01
+for tag in demo-30.9 demo-31.1 demo-31.1.90 demo-31.2-rc1 other-32.1; do git -C "$tmp/git/upstream" tag "$tag"; done
+echo "demo-31.1 0" >"$tmp/git/demo/release"
+echo one >"$tmp/git/demo/content"
+cat >"$tmp/git/demo/build.sh" <<'BUILD'
+#!/bin/sh
+mkdir -p out && cat content ${EXTRA:-} >"out/demo-1${1:-}.rpm"
+BUILD
+chmod +x "$tmp/git/demo/build.sh"
+commit demo 2026-01-01
+
+accepts "the last commit of a branch is pinned" update.sh "(none) -> "
+accepts "the same commit stays pinned" update.sh "is the newest commit"
+if [[ $out == *"is out"* ]]; then bad "a pretest is not a release: $out"; else ok "a pretest is not a release"; fi
+git -C "$tmp/git/upstream" tag demo-31.10
+accepts "a newer upstream release is reported" update.sh "demo-31.10 is out, and the series is for demo-31.1"
+echo two >"$tmp/git/demo/content"; commit demo 2026-01-02
+accepts "the pinned commit is built, not the newest" build.sh "Recorded the checksum"
+if [ "$(cat "$tmp/repo/out/demo-1.rpm")" = one ]; then ok "the RPM is in out"; else bad "the RPM is not in out"; fi
+echo altered >"$tmp/repo/cache/demo/content"; echo >"$tmp/repo/cache/demo/new"
+accepts "changes in the local copy are dropped" build.sh "identical to the recorded one"
+EXTRA=$tmp/gitconfig refuses "another result from the same commit" build.sh "the RPM differs"
+accepts "a newer commit is accepted" update.sh " -> "
+accepts "options go to the build script" build.sh "Built out/demo-1-fast.rpm" -fast
+echo repeatable=no >>"$tmp/repo/packages/demo/repo.conf"; rm "$tmp/repo/packages/demo/rpm.sha256"
+accepts "a package that is not repeatable is built" build.sh "Built out/demo-1.rpm"
+if [ -e "$tmp/repo/packages/demo/rpm.sha256" ]; then bad "it has a checksum"; else ok "it gets no checksum"; fi
+echo three >"$tmp/git/demo/content"; commit demo 2025-01-01
+refuses "a commit from before the pinned one" update.sh "older than the pinned commit"
+sed -i 's/^commit=.*/commit=0123456789012345678901234567890123456789/' "$lock"
+refuses "a commit that is not in the repository" build.sh "could not download commit"
+sed -i 's/^commit=.*/commit=patches/' "$lock"
+refuses "a branch in place of a commit" build.sh "no valid commit"
+sed -i 's|https://git.test/demo|http://git.test/demo|' "$tmp/repo/packages/demo/repo.conf"
+refuses "a repository without encryption" update.sh "is not complete"
+unset GIT_CONFIG_GLOBAL
 
 # The checks that belong to one package.
 for file in "$here"/packages/*/test_*.py; do python3 -I "$file" || failed=1; done

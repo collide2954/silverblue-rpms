@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pin the newest version that the vendor has signed: ./update.sh [PACKAGE...]
+# Pin the newest version that the vendor has signed, or the newest commit: ./update.sh [PACKAGE...]
 # Without a name, all packages are checked. The pin is packages/PACKAGE/lock.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -8,6 +8,7 @@ update() {
   load_package "$1"
   local work=$tmp/$package found signed new
   mkdir "$work"
+  if [ -n "$git_url" ]; then update_git "$work"; return; fi
   if [ -e "$package_dir/lock" ]; then read_lock "$package_dir/lock"; fi
 
   if [ -e "$package_dir/newest.py" ]; then
@@ -46,6 +47,42 @@ update() {
   printf 'version=%s\npath=%s\nsha256=%s\nepoch=%s\n' "${new[@]}" >"$package_dir/lock"
   rm -f "$package_dir/rpm.sha256"
   echo "$package ${version:-(none)} -> ${new[0]}. Next: ./build.sh $package"
+}
+
+# Pin the last commit of the branch of a package that is built from a Git repository.
+update_git() {
+  local new signed
+  commit='' epoch=0
+  if [ -e "$package_dir/lock" ]; then read_git_lock "$package_dir/lock"; fi
+  git init --quiet --bare "$1/git"
+  git -C "$1/git" fetch --quiet --depth=1 "$git_url" "refs/heads/$git_branch" ||
+    die "could not read the branch $git_branch of $git_url"
+  read -r new signed <<<"$(git -C "$1/git" log -1 --format='%H %ct' FETCH_HEAD)"
+  if [ "$new" = "$commit" ]; then
+    echo "$package ${commit:0:9} is the newest commit"
+  else
+    [ "$signed" -ge "$epoch" ] || die "$package: the branch $git_branch is older than the pinned commit"
+    printf 'commit=%s\nepoch=%s\n' "$new" "$signed" >"$package_dir/lock"
+    rm -f "$package_dir/rpm.sha256"
+    commit=${commit:0:9}
+    echo "$package ${commit:-(none)} -> ${new:0:9}. Next: ./build.sh $package"
+  fi
+  if [ -n "$upstream_url" ]; then check_upstream "$1/git"; fi
+}
+
+# The file "release" of a series of patches starts with the tag that the series belongs to. Say so
+# when the upstream project has a newer tag of the same form, so emacs-31.2 but not emacs-31.1.90.
+check_upstream() {
+  local tag form newest
+  read -r tag _ <<<"$(git -C "$1" show FETCH_HEAD:release)"
+  [ -n "$tag" ] || die "$package: the branch $git_branch has no file named release"
+  form=$(sed -E 's/\./\\./g; s/[0-9]+/[0-9]+/g' <<<"$tag")
+  newest=$(git ls-remote --tags --refs "$upstream_url") || die "could not read the tags of $upstream_url"
+  newest=$(sed -n 's|.*refs/tags/||p' <<<"$newest" | grep -xE "$form" | sort -V | tail -n1) ||
+    die "$upstream_url has no tag like $tag"
+  if [ "$(printf '%s\n' "$tag" "$newest" | sort -V | tail -n1)" != "$tag" ]; then
+    echo "$package: $newest is out, and the series is for $tag"
+  fi
 }
 
 tmp=$(mktemp -d)
