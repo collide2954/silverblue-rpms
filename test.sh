@@ -173,6 +173,13 @@ echo altered >"$tmp/repo/cache/demo/content"; echo >"$tmp/repo/cache/demo/new"
 accepts "changes in the local copy are dropped" build.sh "identical to the recorded one"
 EXTRA=$tmp/gitconfig refuses "another result from the same commit" build.sh "the RPM differs"
 accepts "a newer commit is accepted" update.sh " -> "
+echo "git_paths='content release'" >>"$tmp/repo/packages/demo/repo.conf"; rm "$lock"
+accepts "only some files count" update.sh "(none) -> "
+echo note >"$tmp/git/demo/note"; commit demo 2026-01-03
+accepts "a commit to other files is skipped" update.sh "does not change the package"
+sed -i 's/content release/contents release/' "$tmp/repo/packages/demo/repo.conf"
+refuses "a file name that is wrong" update.sh "lacks contents"
+sed -i 's/contents release/content release/' "$tmp/repo/packages/demo/repo.conf"
 accepts "options go to the build script" build.sh "Built out/demo-1-fast.rpm" -fast
 echo repeatable=no >>"$tmp/repo/packages/demo/repo.conf"; rm "$tmp/repo/packages/demo/rpm.sha256"
 accepts "a package that is not repeatable is built" build.sh "Built out/demo-1.rpm"

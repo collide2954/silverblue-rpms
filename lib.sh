@@ -8,14 +8,15 @@ die() { echo "error: $*" >&2; exit 1; }
 
 # Read packages/NAME/repo.conf into $repo_url, $suite, $component, $key_fingerprint and
 # $max_age_days. A package with its own newest.py needs only $repo_url. A package that is built
-# from a Git repository has $git_url, $git_branch, $git_build and $git_rpms instead. With
-# repeatable=no, two builds of the same version can differ, and build.sh does not compare them.
+# from a Git repository has $git_url, $git_branch, $git_build and $git_rpms instead. It can name
+# the files that go into the package in $git_paths, so that update.sh skips commits to other files.
+# With repeatable=no, two builds of the same version can differ, and build.sh does not compare them.
 load_package() {
   [[ $1 =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ && -f $root/packages/$1/repo.conf ]] || die "no package named '$1'"
   package=$1
   package_dir=$root/packages/$1
   repo_url='' suite='' component=main key_fingerprint='' max_age_days=''
-  git_url='' git_branch='' git_build='' git_rpms='' upstream_url='' repeatable=yes
+  git_url='' git_branch='' git_build='' git_rpms='' git_paths='' upstream_url='' repeatable=yes
   # shellcheck source=/dev/null
   . "$package_dir/repo.conf"
   if [ -n "$git_url" ]; then
@@ -38,10 +39,11 @@ read_lock() {
   [[ $epoch =~ ^[0-9]+$ ]] || die "$1 has no valid epoch"
 }
 
-# Read the lock file of a package from a Git repository into $commit and $epoch.
+# Read the lock file of a package from a Git repository into $commit, $epoch and $content.
 read_git_lock() {
   commit=$(sed -n 's/^commit=//p' "$1")
   epoch=$(sed -n 's/^epoch=//p' "$1")
+  content=$(sed -n 's/^content=//p' "$1")
   [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "$1 has no valid commit"
   [[ $epoch =~ ^[0-9]+$ ]] || die "$1 has no valid epoch"
 }

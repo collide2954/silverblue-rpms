@@ -51,18 +51,25 @@ update() {
 
 # Pin the last commit of the branch of a package that is built from a Git repository.
 update_git() {
-  local new signed
-  commit='' epoch=0
+  local new signed files paths file
+  commit='' epoch=0 content=''
   if [ -e "$package_dir/lock" ]; then read_git_lock "$package_dir/lock"; fi
   git init --quiet --bare "$1/git"
   git -C "$1/git" fetch --quiet --depth=1 "$git_url" "refs/heads/$git_branch" ||
     die "could not read the branch $git_branch of $git_url"
   read -r new signed <<<"$(git -C "$1/git" log -1 --format='%H %ct' FETCH_HEAD)"
+  read -r -a paths <<<"$git_paths"
+  for file in "${paths[@]}"; do
+    git -C "$1/git" cat-file -e "FETCH_HEAD:$file" 2>/dev/null || die "$package: the branch $git_branch lacks $file"
+  done
+  files=$(git -C "$1/git" ls-tree FETCH_HEAD -- "${paths[@]}" | sha256sum | cut -d' ' -f1)
   if [ "$new" = "$commit" ]; then
     echo "$package ${commit:0:9} is the newest commit"
+  elif [ "$files" = "$content" ]; then
+    echo "$package ${commit:0:9} is up to date: ${new:0:9} does not change the package"
   else
     [ "$signed" -ge "$epoch" ] || die "$package: the branch $git_branch is older than the pinned commit"
-    printf 'commit=%s\nepoch=%s\n' "$new" "$signed" >"$package_dir/lock"
+    printf 'commit=%s\nepoch=%s\ncontent=%s\n' "$new" "$signed" "$files" >"$package_dir/lock"
     rm -f "$package_dir/rpm.sha256"
     commit=${commit:0:9}
     echo "$package ${commit:-(none)} -> ${new:0:9}. Next: ./build.sh $package"
