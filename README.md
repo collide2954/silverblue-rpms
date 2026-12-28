@@ -1,7 +1,10 @@
 # silverblue-rpms
 
-Scripts that repack the official Linux download of an app as an RPM package for Fedora Silverblue 45. The
-app files are not changed. The RPMs are built on your own computer, and no CI is used.
+Scripts that build RPM packages for Fedora Silverblue 45. The RPMs are built on your own computer, and no CI is used.
+There are two kinds of package.
+
+A **repacked app** is the official Linux download of a vendor. Its files stay as they are, apart from one library of
+[Bitwarden](#bitwarden):
 
 | Package | Source | Installs to |
 |:--|:--|:--|
@@ -17,6 +20,13 @@ app files are not changed. The RPMs are built on your own computer, and no CI is
 | `virtualbox-7.2` | Oracle, `download.virtualbox.org` | `/usr/lib/virtualbox` |
 
 Anthropic, Signal and Spotify do not support their apps on Fedora.
+
+A **package from a Git repository** is a program with a series of personal patches, or a personal project. That
+repository keeps the source, the patches and the spec. This one pins a commit and runs the build script there:
+
+| Package | Repository | Content |
+|:--|:--|:--|
+| `emacs` | `github.com/collide2954/emacs`, branch `patches` | GNU Emacs with personal patches, see [Emacs](#emacs) |
 
 ## Build and install
 
@@ -42,7 +52,8 @@ The first build also downloads the build image, which takes about a minute.
 `rpm-ostree upgrade` does not update these apps, because no RPM repository has them. Signal releases
 about once a week, and some of its releases fix security bugs, so look for a new version every week.
 
-1. Look for new versions of all packages. A new version changes `packages/NAME/lock`:
+1. Look for new versions of all packages, and for new commits in the Git repositories. Each one changes
+   `packages/NAME/lock`:
 
    ```bash
    ./update.sh
@@ -66,6 +77,8 @@ To go back to an earlier version, check out its commit and build again. To remov
 `rpm-ostree uninstall NAME`.
 
 ## Checks on each download
+
+This part is about the repacked apps. [Emacs](#emacs) has its own.
 
 `update.sh` pins a version only if all of these are true:
 
@@ -271,6 +284,45 @@ X11 libraries, which the package leaves out.
 - Fedora has its own package with the name `blender`. Install one of the two.
 - The store does not sign which version is the newest one. A wrong answer could hide an update.
 
+## Emacs
+
+The [fork of Emacs](https://github.com/collide2954/emacs) has the patches, the spec and the tests. Change them there and push.
+Then pin the new commit here, build it and commit `packages/emacs/lock`:
+
+```bash
+./update.sh emacs
+```
+
+```bash
+./build.sh emacs
+```
+
+`update.sh` reads the branch over HTTPS, without a signature, so the pin is as safe as the GitHub account.
+It skips commits that change only other files than those in `git_paths`, such as the patches for a later package.
+It also says when GNU has a newer release than the one that the series is for. Moving the series is work in the fork.
+
+The build uses three processor cores and at most 4 GB of memory. With more free memory, this is faster:
+
+```bash
+EMACS_BUILD_MEMORY=8g ./build.sh emacs 6
+```
+
+With three cores, a build of 158 patches took 45 minutes on 28 December 2026.
+
+`cache/emacs` holds a copy of the fork at the pinned commit. This command installs the finished RPM in an empty container
+and opens a window of Emacs there:
+
+```bash
+./cache/emacs/packaging/test.sh
+```
+
+The commit pins the release of GNU, each patch and the build image, so a later build has the same content. It does not
+have the same bytes. Emacs records the time and the computer of its build, and the C code is tuned from a measured run.
+`repeatable=no` in `repo.conf` turns off the comparison for this reason.
+
+The package replaces the Emacs of Fedora, and the two cannot be installed together. Emacs is not in the list of the
+extension below, because it ends with its last window.
+
 ## Extensions for GNOME
 
 The repository has two small extensions for GNOME:
@@ -316,6 +368,17 @@ running programs only when you open the system menu. VirtualBox and Blender are 
 
 ## Add a package
 
+For a program with your own patches, or one that you maintain, the build stays in its Git repository:
+
+1. Add a script to that repository that leaves one RPM in a folder, like `packaging/build.sh` in the fork of Emacs. It runs
+   on the host, outside of the container, so use only repositories that you control.
+2. Create `packages/NAME/repo.conf` with `git_url`, `git_branch`, `git_build` (the script) and `git_rpms` (the folder).
+   `git_paths` can name the files that go into the package. For a series of patches, add `upstream_url`. `update.sh` then
+   compares its tags with the first word in the file `release`.
+3. Add it to the table at the top, then run `./update.sh NAME`, `./build.sh NAME` and `./test.sh`.
+
+For the download of a vendor:
+
 1. Create `packages/NAME` with `repo.conf`, `signing-key.asc` and `NAME.spec`. Start from the files of
    `signal-desktop`.
 2. Confirm the fingerprint of the key in a second place, and name that place in `repo.conf`.
@@ -330,7 +393,7 @@ running programs only when you open the system menu. VirtualBox and Blender are 
 | Path | Content |
 |:--|:--|
 | `build.sh` | Builds a pinned version in the container |
-| `update.sh` | Verifies the vendor's metadata and pins the newest version |
+| `update.sh` | Verifies the vendor's metadata and pins the newest version, or pins the newest commit |
 | `test.sh` | Tests the scripts |
 | `install-extension.sh` | Installs one of the extensions for GNOME |
 | `lib.sh` | Functions that the scripts share |
@@ -338,6 +401,6 @@ running programs only when you open the system menu. VirtualBox and Blender are 
 | `repack.macros` | RPM settings for every spec |
 | `background-apps/` | The extension for GNOME that lists these apps in the "Background Apps" menu |
 | `clear-button/` | The extension for GNOME that moves the "Clear" button to the right |
-| `packages/` | A folder for each package, with its spec, signing key, pinned version and RPM checksum |
+| `packages/` | A folder for each package. It has the pinned version, and for a repacked app also the spec, the signing key and the RPM checksum |
 
 Git ignores `cache/` (the downloads) and `out/` (the RPMs).
