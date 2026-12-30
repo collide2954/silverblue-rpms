@@ -1,4 +1,4 @@
-version=20.3155.2
-path=pool/main/c/claude-desktop/claude-desktop_20.3155.2_amd64.deb
-sha256=e99991bef3885b50237c0abd65259d2c501f1d4f86638efc708320f0e9dbcdd0
-epoch=1798433266
+version=20.10192.0
+path=pool/main/c/claude-desktop/claude-desktop_20.10192.0_amd64.deb
+sha256=313e8ac26ff2a2964d8af8c9b85197edcb6897fd1e27bbbe1aaa25241ab762ad
+epoch=1798591288
