@@ -172,7 +172,7 @@ date.
 
 The package holds the SDK and the .NET and ASP.NET Core runtimes. Two small files are new:
 
-- `/etc/dotnet/install_location` tells the apps that you build where the runtime is.
+- `/etc/dotnet/install_location` names the folder of the runtime for the apps that you build.
 - `userlocal` makes `dotnet workload install` write to your home folder, because `/usr` is read-only.
 
 Fedora 45 has its own `dotnet-sdk-11.0`, built from source. The two cannot be installed together.
