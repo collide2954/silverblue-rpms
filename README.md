@@ -307,7 +307,7 @@ The build uses three processor cores and at most 4 GB of memory. With more free 
 EMACS_BUILD_MEMORY=8g ./build.sh emacs 6
 ```
 
-With three cores, a build of 158 patches took 45 minutes on 28 December 2026.
+With three cores, a build of 186 patches took 50 minutes on 29 December 2026.
 
 `cache/emacs` holds a copy of the fork at the pinned commit. This command installs the finished RPM in an empty container
 and opens a window of Emacs there:
