@@ -140,7 +140,7 @@ package has that file and leaves out the program `Updater`. The build fails if a
 reading that folder.
 
 The archive lacks a menu entry, icons and a license. Those are in `packages/telegram-desktop/files`, copied from the
-source of version 7.5.4.
+source of version 7.6.0.
 
 Telegram also publishes its app on [Flathub](https://flathub.org/apps/org.telegram.desktop). That one runs in
 a sandbox and updates with your other Flatpaks.

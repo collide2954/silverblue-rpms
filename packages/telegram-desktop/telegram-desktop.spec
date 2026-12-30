@@ -15,7 +15,7 @@ License:        GPL-3.0-or-later
 URL:            https://desktop.telegram.org
 Source0:        telegram-desktop-%{version}.tar.xz
 # The archive holds only programs. The folder files/ has the desktop file, the D-Bus service,
-# the icons and the license from the source of Telegram at v7.5.4.
+# the icons and the license from the source of Telegram at v7.6.0.
 ExclusiveArch:  x86_64
 BuildRequires:  binutils
 BuildRequires:  desktop-file-utils
