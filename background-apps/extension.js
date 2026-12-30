@@ -12,6 +12,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const APPS = {
     'bitwarden': {program: '/usr/lib/bitwarden/bitwarden-app'},
     'com.anthropic.Claude': {program: '/usr/lib/claude-desktop/claude-desktop'},
+    'io.github.collide2954.Lamplight': {program: '/usr/bin/lamplight'},
     'com.nextcloud.desktopclient.nextcloud': {
         program: '/usr/lib/nextcloud-client/bin/nextcloud',
         quit: ['/usr/bin/nextcloud', '--quit'],

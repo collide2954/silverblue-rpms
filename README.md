@@ -27,6 +27,7 @@ repository keeps the source, the patches and the spec. This one pins a commit an
 | Package | Repository | Content |
 |:--|:--|:--|
 | `emacs` | `github.com/collide2954/emacs`, branch `patches` | GNU Emacs with personal patches, see [Emacs](#emacs) |
+| `lamplight` | `github.com/collide2954/lamplight`, branch `main` | An app in COBOL that keeps GNOME awake, with a toggle in Quick Settings |
 
 ## Build and install
 
