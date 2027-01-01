@@ -21,7 +21,7 @@ the vendors do not support them.
 `toolbox` needs [another command](#toolbox).
 
 `rpm-ostree upgrade` then brings new versions. Fedora also has packages with the names `blender`, `dotnet-sdk-11.0`,
-`emacs`, `gh` and `nextcloud-client`. This repository has the higher priority, so its packages replace them.
+`gh` and `nextcloud-client`. This repository has the higher priority, so its packages replace them.
 
 To change from a package that you built yourself to the one from the repository, remove the file and add the name:
 
@@ -59,7 +59,7 @@ repository keeps the source, the patches and the spec. This one pins a commit an
 
 | Package | Repository | Content |
 |:--|:--|:--|
-| `emacs` | `github.com/collide2954/emacs`, branch `patches` | GNU Emacs with personal patches, see [Emacs](#emacs) |
+| `emacs-collide` | `github.com/collide2954/emacs`, branch `patches` | GNU Emacs with personal patches, see [Emacs](#emacs) |
 | `lamplight` | `github.com/collide2954/lamplight`, branch `main` | An app in COBOL that keeps GNOME awake, with a toggle in Quick Settings |
 | `toolbox` | `github.com/collide2954/toolbox`, branch `patches` | The toolbox of Fedora with personal patches, see [Toolbox](#toolbox) |
 
@@ -350,14 +350,14 @@ X11 libraries, which the package leaves out.
 ## Emacs
 
 The [fork of Emacs](https://github.com/collide2954/emacs) has the patches, the spec and the tests. Change them there and push.
-Then pin the new commit here, build it and commit `packages/emacs/lock`:
+Then pin the new commit here, build it and commit `packages/emacs-collide/lock`:
 
 ```bash
-./update.sh emacs
+./update.sh emacs-collide
 ```
 
 ```bash
-./build.sh emacs
+./build.sh emacs-collide
 ```
 
 `update.sh` reads the branch over HTTPS, without a signature, so the pin is as safe as the GitHub account.
@@ -367,23 +367,24 @@ It also says when GNU has a newer release than the one that the series is for. M
 The build uses three processor cores and at most 4 GB of memory. With more free memory, this is faster:
 
 ```bash
-EMACS_BUILD_MEMORY=8g ./build.sh emacs 6
+EMACS_BUILD_MEMORY=8g ./build.sh emacs-collide 6
 ```
 
 With three cores, a build of 186 patches took 50 minutes on 29 December 2026.
 
-`cache/emacs` holds a copy of the fork at the pinned commit. This command installs the finished RPM in an empty container
+`cache/emacs-collide` holds a copy of the fork at the pinned commit. This command installs the finished RPM in an empty container
 and opens a window of Emacs there:
 
 ```bash
-./cache/emacs/packaging/test.sh
+./cache/emacs-collide/packaging/test.sh
 ```
 
 The commit pins the release of GNU, each patch and the build image, so a later build has the same content. It does not
 have the same bytes. Emacs records the time and the computer of its build, and the C code is tuned from a measured run.
 `repeatable=no` in `repo.conf` turns off the comparison for this reason.
 
-The package replaces the Emacs of Fedora, and the two cannot be installed together. Emacs is not in the list of the
+The package is not the Emacs of Fedora, so it has its own name. It conflicts with the package `emacs`, and only one of them
+can be installed. Emacs is not in the list of the
 extension below, because it ends with its last window.
 
 ## Toolbox
