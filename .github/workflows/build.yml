@@ -2,6 +2,7 @@ name: Build
 # Test the scripts, build each package that changed, and publish the RPM repository from the branch main.
 on:
   push:
+    branches: [main]
     paths-ignore: [README.md]
   pull_request:
     paths-ignore: [README.md]
