@@ -44,8 +44,16 @@ install=() replace=()
 for name; do
   if rpm -q "$name" >/dev/null; then replace+=("$name"); else install+=("$name"); fi
 done
-[ ${#install[@]} = 0 ] || rpm-ostree install "${install[@]}"
-[ ${#replace[@]} = 0 ] || rpm-ostree override replace --experimental --from repo=silverblue-rpms "${replace[@]}"
+# A mirror of Fedora can be too slow. Without the list of mirrors from the first try, the next one gets another.
+run() {
+  for _ in 1 2 3; do
+    if timeout 600 rpm-ostree "$@"; then return; fi
+    rpm-ostree cleanup --repomd
+  done
+  return 1
+}
+[ ${#install[@]} = 0 ] || run install "${install[@]}"
+[ ${#replace[@]} = 0 ] || run override replace --experimental --from repo=silverblue-rpms "${replace[@]}"
 for name; do
   got=$(rpm -q --qf '%{VERSION}\t%{RELEASE}' "$name")
   want=$(awk -F'\t' -v name="$name" '$1 == name {print $2 "\t" $3}' /tmp/packages | sort -V | tail -n1)
