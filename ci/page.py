@@ -38,7 +38,7 @@ def main() -> None:
     packages = newest((site / "packages.tsv").read_text(encoding="utf-8"))
     rows = "\n".join(
         f'<tr><td><a href="{html.escape(f"{url}/{p.file}")}"><code>{p.name}</code></a>'
-        f"<td>{html.escape(p.version)}<td>{p.size / 1e6:,.0f} MB"
+        f"<td>{html.escape(p.version)}<td>{max(p.size / 1e6, 0.1):,.{0 if p.size > 1e6 else 1}f} MB"
         f"<td>{html.escape(readable(p.license))}"
         f'<td><a href="{html.escape(source(p))}">Source</a>'
         for p in packages
