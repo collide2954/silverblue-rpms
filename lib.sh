@@ -11,12 +11,15 @@ die() { echo "error: $*" >&2; exit 1; }
 # from a Git repository has $git_url, $git_branch, $git_build and $git_rpms instead. It can name
 # the files that go into the package in $git_paths, so that update.sh skips commits to other files.
 # With repeatable=no, two builds of the same version can differ, and build.sh does not compare them.
+# With publish=no, the license does not let others pass the package on, so CI only builds it. For the
+# others, $source_url is the address of the source, where VERSION stands for the version.
 load_package() {
   [[ $1 =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ && -f $root/packages/$1/repo.conf ]] || die "no package named '$1'"
   package=$1
   package_dir=$root/packages/$1
   repo_url='' suite='' component=main key_fingerprint='' max_age_days=''
   git_url='' git_branch='' git_build='' git_rpms='' git_paths='' upstream_url='' repeatable=yes
+  publish=yes source_url=''
   # shellcheck source=/dev/null
   . "$package_dir/repo.conf"
   if [ -n "$git_url" ]; then
