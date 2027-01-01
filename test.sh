@@ -194,6 +194,9 @@ sed -i 's|https://git.test/demo|http://git.test/demo|' "$tmp/repo/packages/demo/
 refuses "a repository without encryption" update.sh "is not complete"
 unset GIT_CONFIG_GLOBAL
 
+# The scripts that only CI runs.
+"$here/ci/test.sh" || failed=1
+
 # The checks that belong to one package.
 for file in "$here"/packages/*/test_*.py; do python3 -I "$file" || failed=1; done
 
@@ -207,12 +210,12 @@ done < <(sed -n 's|^%{_datadir}/applications/\(.*\)\.desktop$|\1|p' "$here"/pack
 
 # The README names every file and folder at the top level.
 for entry in $(git -C "$here" ls-files --cached --others --exclude-standard | cut -d/ -f1 | sort -u); do
-  case $entry in README.md | .gitignore) continue ;; esac
+  case $entry in README.md | .gitignore | LICENSE) continue ;; esac
   if ! grep -qF "\`$entry" "$here/README.md"; then bad "README.md does not name $entry"; fi
 done
 
 image=$(podman build --quiet - <"$here/Containerfile")
-if podman run --rm -i --network=none "$image" bash -c 'mkdir /src && cd /src && tar -x && shellcheck -x *.sh packages/*/*.sh packages/*/files/build-modules' \
-  < <(cd "$here" && tar -c ./*.sh packages/*/*.sh packages/*/files/build-modules); then ok "shellcheck"; else bad "shellcheck"; fi
+if podman run --rm -i --network=none "$image" bash -c 'mkdir /src && cd /src && tar -x && shellcheck -x *.sh ci/*.sh packages/*/*.sh packages/*/files/build-modules' \
+  < <(cd "$here" && tar -c ./*.sh ci/*.sh packages/*/*.sh packages/*/files/build-modules); then ok "shellcheck"; else bad "shellcheck"; fi
 
 [ "$failed" = 0 ] || exit 1

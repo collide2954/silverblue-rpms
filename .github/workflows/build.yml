@@ -1,0 +1,116 @@
+name: Build
+# Test the scripts, build each package that changed, and publish the RPM repository from the branch main.
+on:
+  push:
+    paths-ignore: [README.md]
+  pull_request:
+    paths-ignore: [README.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time for each branch, because two runs would write the same release.
+concurrency:
+  group: build-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./test.sh
+
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.plan.outputs.packages }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: plan
+        name: Find the packages that changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Without a key, for example in a pull request, CI builds and does not publish.
+          PUBLISH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.RPM_SIGNING_KEY != '' }}
+        run: |
+          gh release download packages --pattern published.json || echo '{}' >published.json
+          packages=$(ci/plan.sh published.json)
+          jq -r '"Build: " + (map(.name) | join(", "))' <<<"$packages"
+          echo "packages=$packages" >>"$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >>"$GITHUB_OUTPUT"
+
+  build:
+    needs: [test, plan]
+    if: needs.plan.outputs.packages != '[]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.packages) }}
+    name: build ${{ matrix.package.name }}
+    env:
+      NAME: ${{ matrix.package.name }}
+      KEY: ${{ matrix.package.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./build.sh "$NAME"
+      - run: mkdir -p "built/$NAME" && echo "$KEY" >"built/$NAME/key"
+      # Everyone can download the artifacts of a run, so they have only what may be published.
+      - if: matrix.package.publish
+        run: cp out/"$NAME"-[0-9]*.rpm "built/$NAME/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-${{ matrix.package.name }}
+          path: built
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: [test, plan, build]
+    # A package that fails does not hold up the others.
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.plan.outputs.publish == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: built-*
+          merge-multiple: true
+          path: built
+      - name: Sign the packages and write the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RPM_SIGNING_KEY: ${{ secrets.RPM_SIGNING_KEY }}
+        run: mkdir -p built && ci/publish.sh built site <<<"$RPM_SIGNING_KEY"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  check:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install all packages from the website with rpm-ostree
+        run: ci/check-repository.sh

@@ -1,0 +1,4 @@
+# The tools that sign the packages and describe them for dnf and rpm-ostree.
+FROM registry.fedoraproject.org/fedora@sha256:4de6843a213aa8533d273f1de00ab7e71bec7d33c6481b810d63fc07efd3ca83
+RUN dnf --repo=fedora --setopt=install_weak_deps=False install -y createrepo_c gnupg2 rpm-sign \
+      >/tmp/dnf.log 2>&1 || { cat /tmp/dnf.log; exit 1; }

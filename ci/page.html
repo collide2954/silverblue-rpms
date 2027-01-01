@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Packages for Fedora Silverblue</title>
+<style>
+  body { font: 1rem/1.6 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 1.8rem; line-height: 1.2; }
+  h2 { font-size: 1.2rem; margin-top: 2.5rem; }
+  code, pre { font-family: ui-monospace, monospace; font-size: .9em; }
+  pre { background: color-mix(in srgb, CanvasText 8%, Canvas); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; }
+  .table { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: .45rem 1rem .45rem 0; border-bottom: 1px solid color-mix(in srgb, CanvasText 18%, Canvas); }
+  th:nth-child(3), td:nth-child(3) { text-align: right; white-space: nowrap; }
+</style>
+<h1>Packages for Fedora Silverblue</h1>
+<p>An RPM repository for Fedora Silverblue 45 on x86-64, built from
+  <a href="https://github.com/collide2954/silverblue-rpms">collide2954/silverblue-rpms</a>. Most of these packages hold the
+  Linux download of a vendor, and <code>rpm-ostree upgrade</code> updates them together with the system. They are not official,
+  and the vendors do not support them.</p>
+
+<h2>Install</h2>
+<p>Add the repository once:</p>
+<pre>sudo curl -fsSLo /etc/yum.repos.d/silverblue-rpms.repo {{ADDRESS}}/silverblue-rpms.repo</pre>
+<p>Then install a package by its name, and restart the computer:</p>
+<pre>rpm-ostree install telegram-desktop</pre>
+
+<h2>Packages</h2>
+<div class="table">
+<table>
+<thead><tr><th>Package<th>Version<th>Download<th>License<th>Code</thead>
+<tbody>
+{{ROWS}}
+</tbody>
+</table>
+</div>
+<p>Fedora also has packages with the names <code>blender</code>, <code>dotnet-sdk-11.0</code>, <code>emacs</code>,
+  <code>gh</code> and <code>nextcloud-client</code>. This repository has the higher priority, so its packages replace them.</p>
+
+<h2>Apps that you build yourself</h2>
+<p>The licenses of Bitwarden, Claude and Spotify do not allow copies here. The
+  <a href="https://github.com/collide2954/silverblue-rpms#build-and-install">scripts</a> download these apps from the vendor and
+  build the package on your computer.</p>
+
+<h2>Signature</h2>
+<p>Each package and the list of packages are signed with <a href="silverblue-rpms.asc">this key</a>:</p>
+<pre>{{FINGERPRINT}}</pre>
+</html>
