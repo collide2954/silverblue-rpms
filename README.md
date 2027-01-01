@@ -1,6 +1,34 @@
 # silverblue-rpms
 
-Scripts that build RPM packages for Fedora Silverblue 45. The RPMs are built on your own computer, and no CI is used.
+RPM packages for Fedora Silverblue 45, and the scripts that build them. GitHub Actions builds the packages and publishes
+most of them in an RPM repository, so `rpm-ostree upgrade` updates them together with the system. They are not official, and
+the vendors do not support them.
+
+## Install from the repository
+
+1. Add the repository. Its [website](https://collide2954.github.io/silverblue-rpms/) lists the packages:
+
+   ```bash
+   sudo curl -fsSLo /etc/yum.repos.d/silverblue-rpms.repo https://collide2954.github.io/silverblue-rpms/silverblue-rpms.repo
+   ```
+
+2. Install a package by its name, then restart the computer:
+
+   ```bash
+   rpm-ostree install telegram-desktop
+   ```
+
+`rpm-ostree upgrade` then brings new versions. Fedora also has packages with the names `blender`, `dotnet-sdk-11.0`,
+`emacs`, `gh` and `nextcloud-client`. This repository has the higher priority, so its packages replace them.
+
+To change from a package that you built yourself to the one from the repository, remove the file and add the name:
+
+```bash
+rpm-ostree install --uninstall telegram-desktop telegram-desktop
+```
+
+## Packages
+
 There are two kinds of package.
 
 A **repacked app** is the official Linux download of a vendor. Its files stay as they are, apart from one library of
@@ -8,16 +36,19 @@ A **repacked app** is the official Linux download of a vendor. Its files stay as
 
 | Package | Source | Installs to |
 |:--|:--|:--|
-| `bitwarden` | Bitwarden, `github.com/bitwarden/clients` | `/usr/lib/bitwarden` |
+| `bitwarden` * | Bitwarden, `github.com/bitwarden/clients` | `/usr/lib/bitwarden` |
 | `blender` | Blender Foundation, `api.snapcraft.io` | `/usr/lib/blender` |
-| `claude-desktop` | Anthropic, `downloads.claude.ai` | `/usr/lib/claude-desktop` |
+| `claude-desktop` * | Anthropic, `downloads.claude.ai` | `/usr/lib/claude-desktop` |
 | `dotnet-sdk-11.0` | Microsoft, `builds.dotnet.microsoft.com` | `/usr/lib/dotnet` |
 | `gh` | GitHub, `cli.github.com` | `/usr/bin/gh` |
 | `nextcloud-client` | Nextcloud, `github.com/nextcloud-releases` | `/usr/lib/nextcloud-client` |
 | `signal-desktop` | Signal, `updates.signal.org` | `/usr/lib/signal-desktop` |
-| `spotify-client` | Spotify, `repository.spotify.com` | `/usr/lib/spotify-client` |
+| `spotify-client` * | Spotify, `repository.spotify.com` | `/usr/lib/spotify-client` |
 | `telegram-desktop` | Telegram, `td.telegram.org` | `/usr/lib/telegram-desktop` |
 | `virtualbox-7.2` | Oracle, `download.virtualbox.org` | `/usr/lib/virtualbox` |
+
+\* The repository does not have this app, because its license does not allow copies. CI checks that it builds and keeps
+no file. [Build it yourself](#build-and-install).
 
 Anthropic, Signal and Spotify do not support their apps on Fedora.
 
@@ -50,8 +81,8 @@ The first build also downloads the build image, which takes about a minute.
 
 ## Update
 
-`rpm-ostree upgrade` does not update these apps, because no RPM repository has them. Signal releases
-about once a week, and some of its releases fix security bugs, so look for a new version every week.
+`rpm-ostree upgrade` updates only what comes from the repository, and the repository gets a new version only after someone
+pins it here. Signal releases about once a week, and some of its releases fix security bugs, so look for a new version every week.
 
 1. Look for new versions of all packages, and for new commits in the Git repositories. Each one changes
    `packages/NAME/lock`:
@@ -66,13 +97,14 @@ about once a week, and some of its releases fix security bugs, so look for a new
    ./build.sh signal-desktop
    ```
 
-3. Replace the installed version, then restart the computer:
+3. Commit `packages/NAME/lock` and `packages/NAME/rpm.sha256`, and push. CI builds the package again, compares the checksum
+   and publishes it.
+
+4. For an app that is not in the repository, replace the installed version, then restart the computer:
 
    ```bash
-   rpm-ostree install --uninstall signal-desktop ./out/signal-desktop-*.rpm
+   rpm-ostree install --uninstall claude-desktop ./out/claude-desktop-*.rpm
    ```
-
-4. Commit `packages/NAME/lock` and `packages/NAME/rpm.sha256`.
 
 To go back to an earlier version, check out its commit and build again. To remove an app, run
 `rpm-ostree uninstall NAME`.
@@ -103,6 +135,31 @@ that you can read the change first.
 Each build of one commit makes the same RPM, to the byte. `packages/NAME/rpm.sha256` holds the checksum of the
 result, and `build.sh` fails when a rebuild differs. After a change to a spec, to `repack.macros` or
 to the `Containerfile`, raise `Release` in the spec, delete `rpm.sha256` and build again.
+
+## CI and the repository
+
+`.github/workflows/build.yml` runs after each push to `main`:
+
+1. It runs `./test.sh`.
+2. It builds each package whose `rpm.sha256` changed since it was last published. Emacs is built again when the files of its
+   fork changed. Because a build has the same bytes on each computer, the one on GitHub also proves the one that you made.
+3. It signs the packages and adds them to the [release](https://github.com/collide2954/silverblue-rpms/releases/tag/packages),
+   which keeps two versions of each.
+4. It writes the list of packages, signs it and puts it on GitHub Pages.
+5. It installs all packages from the website with `rpm-ostree`, in the container image of Silverblue.
+
+A pull request gets the first two steps only. The private key goes to a container without a network, and only in the third step.
+
+The maintainer makes the key one time. This command writes it to a file in the home folder and to a secret of the project on
+GitHub, and then starts CI:
+
+```bash
+./make-signing-key.sh
+```
+
+To test a repository with your own RPMs before you push, run `ci/check-repository.sh out gh`.
+
+## Tests
 
 `./test.sh` proves the refusals. It makes small copies of the files that the vendors sign, signs them with
 throwaway keys, alters one thing at a time and expects an error each time. It also runs ShellCheck.
@@ -363,7 +420,8 @@ running programs only when you open the system menu. VirtualBox and Blender are 
   each build of Signal has it. The other windows are inside.
 - The apps run with your own permissions and can read your home folder. Fedora does not
   confine them as a Flatpak would.
-- The RPMs are not signed. Install them from `out/` right after the build.
+- The RPMs in `out/` are not signed. Install them right after the build. The ones in the repository are signed.
+- The signing key is a secret of this project on GitHub. Someone who controls the GitHub account can sign packages with it.
 - A signature shows who published a file. It does not show that the program is free of bugs.
 - The pins are only as safe as this repository. Protect the GitHub account with a second factor.
 
@@ -386,8 +444,10 @@ For the download of a vendor:
    For a vendor without a signed Debian repository, write a `newest.py` like the one of `telegram-desktop`.
 3. Read the install script of the `.deb`. Do its work in the spec, without scriptlets. Only VirtualBox has one, because
    its kernel modules depend on the computer.
-4. If the app has a menu entry, add it to the list in `background-apps/extension.js`.
-5. Run `./update.sh NAME`, `./build.sh NAME` and `./test.sh`.
+4. Read the license. If it allows copies, add `source_url` to `repo.conf`, and CI publishes the package. If it does not, add
+   `publish=no`.
+5. If the app has a menu entry, add it to the list in `background-apps/extension.js`.
+6. Run `./update.sh NAME`, `./build.sh NAME` and `./test.sh`.
 
 ## Files
 
@@ -396,6 +456,9 @@ For the download of a vendor:
 | `build.sh` | Builds a pinned version in the container |
 | `update.sh` | Verifies the vendor's metadata and pins the newest version, or pins the newest commit |
 | `test.sh` | Tests the scripts |
+| `make-signing-key.sh` | Makes the key that signs the repository, one time |
+| `.github/workflows/build.yml` | Runs CI |
+| `ci/` | Scripts for CI: they choose what to build, sign it and write the website |
 | `install-extension.sh` | Installs one of the extensions for GNOME |
 | `lib.sh` | Functions that the scripts share |
 | `Containerfile` | The build image |
@@ -405,3 +468,10 @@ For the download of a vendor:
 | `packages/` | A folder for each package. It has the pinned version, and for a repacked app also the spec, the signing key and the RPM checksum |
 
 Git ignores `cache/` (the downloads) and `out/` (the RPMs).
+
+## License
+
+The scripts, specs and extensions have the [Apache License 2.0](LICENSE). Some files come from other projects and keep
+their license: `packages/nextcloud-client/files` has GPL-2.0-or-later, and `packages/telegram-desktop/files` has
+GPL-3.0-or-later. Each program has its own license, which the website lists with a link to the source. The names and logos belong to
+the vendors.
