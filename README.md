@@ -18,6 +18,8 @@ the vendors do not support them.
    rpm-ostree install telegram-desktop
    ```
 
+`toolbox` needs [another command](#toolbox).
+
 `rpm-ostree upgrade` then brings new versions. Fedora also has packages with the names `blender`, `dotnet-sdk-11.0`,
 `emacs`, `gh` and `nextcloud-client`. This repository has the higher priority, so its packages replace them.
 
@@ -59,6 +61,7 @@ repository keeps the source, the patches and the spec. This one pins a commit an
 |:--|:--|:--|
 | `emacs` | `github.com/collide2954/emacs`, branch `patches` | GNU Emacs with personal patches, see [Emacs](#emacs) |
 | `lamplight` | `github.com/collide2954/lamplight`, branch `main` | An app in COBOL that keeps GNOME awake, with a toggle in Quick Settings |
+| `toolbox` | `github.com/collide2954/toolbox`, branch `patches` | The toolbox of Fedora with personal patches, see [Toolbox](#toolbox) |
 
 ## Build and install
 
@@ -76,6 +79,8 @@ the host.
    ```bash
    rpm-ostree install ./out/signal-desktop-*.rpm
    ```
+
+For `toolbox`, use the command in [Toolbox](#toolbox) instead, because Silverblue already has it in its base image.
 
 The first build also downloads the build image, which takes about a minute.
 
@@ -380,6 +385,41 @@ have the same bytes. Emacs records the time and the computer of its build, and t
 
 The package replaces the Emacs of Fedora, and the two cannot be installed together. Emacs is not in the list of the
 extension below, because it ends with its last window.
+
+## Toolbox
+
+The [fork of toolbox](https://github.com/collide2954/toolbox) has the patches, the spec and the tests. Change them there and push.
+Then pin the new commit here and build it:
+
+```bash
+./update.sh toolbox
+```
+
+```bash
+./build.sh toolbox
+```
+
+Silverblue has toolbox in its base image, and `rpm-ostree install toolbox` does not change that one. With the
+[repository](#install-from-the-repository), this command replaces it, and `rpm-ostree upgrade` then brings new versions.
+Restart the computer after it:
+
+```bash
+rpm-ostree override replace --experimental --from repo=silverblue-rpms toolbox
+```
+
+To use the RPM that you built instead, name the file. `rpm-ostree upgrade` keeps it and does not update it:
+
+```bash
+rpm-ostree override replace ./out/toolbox-*.rpm
+```
+
+This command brings back the toolbox of Fedora:
+
+```bash
+rpm-ostree override reset toolbox
+```
+
+`update.sh` reports when upstream has a newer release than the one that the series is for. Moving the series is work in the fork.
 
 ## Extensions for GNOME
 

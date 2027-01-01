@@ -26,6 +26,8 @@
 <pre>sudo curl -fsSLo /etc/yum.repos.d/silverblue-rpms.repo {{ADDRESS}}/silverblue-rpms.repo</pre>
 <p>Then install a package by its name, and restart the computer:</p>
 <pre>rpm-ostree install telegram-desktop</pre>
+<p>Silverblue already has <code>toolbox</code> in its base image, so this command replaces it:</p>
+<pre>rpm-ostree override replace --experimental --from repo=silverblue-rpms toolbox</pre>
 
 <h2>Packages</h2>
 <div class="table">

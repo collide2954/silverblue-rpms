@@ -39,7 +39,13 @@ fi
 curl -fsS "$address/packages.tsv" >/tmp/packages
 [ $# -gt 0 ] || mapfile -t < <(cut -f1 /tmp/packages | sort -u)
 [ $# -gt 0 ] || set -- "${MAPFILE[@]}"
-rpm-ostree install "$@"
+# "install" leaves a package of the base image as it is, so that one needs an override.
+install=() replace=()
+for name; do
+  if rpm -q "$name" >/dev/null; then replace+=("$name"); else install+=("$name"); fi
+done
+[ ${#install[@]} = 0 ] || rpm-ostree install "${install[@]}"
+[ ${#replace[@]} = 0 ] || rpm-ostree override replace --experimental --from repo=silverblue-rpms "${replace[@]}"
 for name; do
   got=$(rpm -q --qf '%{VERSION}\t%{RELEASE}' "$name")
   want=$(awk -F'\t' -v name="$name" '$1 == name {print $2 "\t" $3}' /tmp/packages | sort -V | tail -n1)
