@@ -24,8 +24,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install flatpak, which the tests of Bitwarden need
-        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends flatpak
+      - name: Install the tools that the tests of Bitwarden need
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends flatpak ostree
+      - run: ci/prepare.sh Containerfile ci/Containerfile
       - run: ./test.sh
 
   plan:
@@ -64,6 +65,7 @@ jobs:
       KEY: ${{ matrix.package.key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ci/prepare.sh Containerfile
       - run: ./build.sh "$NAME"
       - run: mkdir -p "built/$NAME" && echo "$KEY" >"built/$NAME/key"
       # Everyone can download the artifacts of a run, so they have only what may be published.
